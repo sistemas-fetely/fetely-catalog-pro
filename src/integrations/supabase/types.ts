@@ -59,6 +59,21 @@ export type Database = {
         }
         Relationships: []
       }
+      backup_apagar_02241_20261127: {
+        Row: {
+          linha: Json | null
+          tabela: string | null
+        }
+        Insert: {
+          linha?: Json | null
+          tabela?: string | null
+        }
+        Update: {
+          linha?: Json | null
+          tabela?: string | null
+        }
+        Relationships: []
+      }
       cartilhas_audit: {
         Row: {
           acao: Database["public"]["Enums"]["cartilha_acao"]
