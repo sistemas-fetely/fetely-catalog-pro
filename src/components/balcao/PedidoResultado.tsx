@@ -6,16 +6,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CheckCircle2, Copy, Loader2, ShoppingBag } from "lucide-react";
 import { balcao } from "@/hooks/useBalcao";
-import { brl, vendaImediataConcluida } from "@/lib/balcaoPedido";
+import { brl, textoEntregaPrevista, vendaImediataConcluida } from "@/lib/balcaoPedido";
 import { entregaLabel } from "./EntregaCard";
 import type { MeioPagamento, ModoEntrega, OpcaoEntrega, PagamentoDeclarado, PedidoCriado } from "./types";
 import { permiteDeclararPagamentoB2c, rotuloPagamentoB2c, usaLinkPagamentoB2c, usaQrLocalB2c } from "@/lib/balcaoPagamento";
 import { LinkPagamento } from "./LinkPagamento";
 
-export function PedidoResultado({ criado, pagamento, clienteNome, clienteTelefone, clienteEmail, modo, cd, opcao, edicao, resultadoEdicao,
+export function PedidoResultado({ criado, pagamento, clienteNome, clienteTelefone, clienteEmail, modo, cd, opcao, dataPrevistaOriginal, edicao, resultadoEdicao,
   totalAnterior, gerandoLink, onGerarLink, onNovo, onAbrir, onFechar, erro }: {
   criado: PedidoCriado; pagamento: MeioPagamento | null; clienteNome: string; clienteTelefone: string | null; clienteEmail?: string | null;
-  modo: ModoEntrega; cd: string; opcao: OpcaoEntrega | null; edicao: boolean; resultadoEdicao: Record<string, unknown> | null;
+  modo: ModoEntrega; cd: string; opcao: OpcaoEntrega | null; dataPrevistaOriginal?: string | null; edicao: boolean; resultadoEdicao: Record<string, unknown> | null;
   totalAnterior?: number; gerandoLink: boolean; onGerarLink: () => void; onNovo?: () => void; onAbrir: () => void; onFechar: () => void; erro?: string;
 }) {
   const bonif = pagamento === "bonificacao";
@@ -61,7 +61,7 @@ export function PedidoResultado({ criado, pagamento, clienteNome, clienteTelefon
     <CardContent className="space-y-5">
       <p className="text-2xl font-semibold">{brl(criado.valor_total)}</p>
       <p className="text-sm text-muted-foreground">{rotuloPagamentoB2c(pagamento)}</p>
-      <p className="text-sm text-muted-foreground">{imediato ? "Entrega imediata — cliente leva agora · Sem frete" : <>Frete: {entregaLabel(modo, cd)} · {opcao ? opcao.frete_cobrado === 0 ? "Grátis" : brl(opcao.frete_cobrado) : "—"}{opcao?.prazo_dias != null ? ` · prazo ${opcao.prazo_dias}d` : ""}</>}</p>
+      <p className="text-sm text-muted-foreground">{imediato ? "Entrega imediata — cliente leva agora · Sem frete" : <>Frete: {entregaLabel(modo, cd)} · {opcao ? opcao.frete_cobrado === 0 ? "Grátis" : brl(opcao.frete_cobrado) : "—"}{textoEntregaPrevista(opcao?.data_prevista ?? dataPrevistaOriginal) ? ` · ${textoEntregaPrevista(opcao?.data_prevista ?? dataPrevistaOriginal)}` : opcao?.prazo_dias != null ? ` · prazo ${opcao.prazo_dias}d` : ""}</>}</p>
       {vendido && <p role="status" className="flex items-start gap-2 rounded-md border border-success/40 bg-success/10 p-3 text-sm text-success"><CheckCircle2 className="h-5 w-5 shrink-0" />A NF chega por e-mail ao cliente em alguns minutos</p>}
       {link && <p role="status" className="text-sm text-muted-foreground">Aguardando a confirmação automática do Safra</p>}
       {edicao && resultadoEdicao && (resultadoEdicao.pagamento_refeito === true || criado.link_pagamento || criado.pix_copia_cola) && <p role="status" className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm text-warning">Total mudou de {brl(Number(resultadoEdicao.valor_anterior ?? totalAnterior))} para {brl(criado.valor_total)} — envie o novo link/PIX ao cliente</p>}

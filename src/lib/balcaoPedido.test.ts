@@ -1,9 +1,9 @@
 // @ts-ignore — bun:test is supplied by the existing test runner.
 import { expect, test } from "bun:test";
-import { balcaoDosCds, clienteParaCriacaoBalcao, cpfPrivado, enderecoParaCotacao, entregaImediata, juntarObservacao, modalidadesVisiveis, normalizarNsu, pendenciaBasica, pendenciaEnderecoClienteBalcao, preencherClientePreservandoEndereco, prepararProximaVenda, selecionarModoEntrega, separarObservacao, somenteBalcao, vendaImediataConcluida } from "./balcaoPedido";
+import { modoEntregaDe, modosCorreiosVisiveis, textoEntregaPrevista, balcaoDosCds, clienteParaCriacaoBalcao, cpfPrivado, enderecoParaCotacao, entregaImediata, juntarObservacao, modalidadesVisiveis, normalizarNsu, pendenciaBasica, pendenciaEnderecoClienteBalcao, preencherClientePreservandoEndereco, prepararProximaVenda, selecionarModoEntrega, separarObservacao, somenteBalcao, vendaImediataConcluida } from "./balcaoPedido";
 import { FORM_VAZIO, type OpcaoEntrega } from "../components/balcao/types";
 
-const opcao = (modo: "sedex" | "pac", valor: number, prazo: number | null, ok = true): OpcaoEntrega => ({ modo, ok, frete_cobrado: valor, prazo_dias: prazo, valor_itens: 100, desconto_pedido: 0, valor_total: 100 + valor, gratis: false, fonte: null, avisos: [] });
+const opcao = (modo: OpcaoEntrega["modo"], valor: number, prazo: number | null, ok = true): OpcaoEntrega => ({ modo, ok, frete_cobrado: valor, prazo_dias: prazo, valor_itens: 100, desconto_pedido: 0, valor_total: 100 + valor, gratis: false, fonte: null, avisos: [] });
 test("SEDEX cheaper and faster hides PAC", () => {
   const r = modalidadesVisiveis([opcao("sedex", 15, 2), opcao("pac", 20, 5)]);
   expect(r.oculto).toBe("pac"); expect(r.opcoes.map(o => o.modo)).toEqual(["sedex"]);
@@ -172,7 +172,7 @@ test("next sale preserves the selected event warehouse and clears the previous m
 });
 
 test("existing customer without email blocks every new delivery mode", () => {
-  for (const modo of ["retirada", "balcao", "sedex", "pac", "frete_fetely", "transportadora"] as const) {
+  for (const modo of ["retirada", "balcao", "sedex_hoje", "sedex10", "sedex12", "sedex", "pac", "frete_fetely", "transportadora"] as const) {
     const p = pendenciaBasica({ ...base, modo, clienteSelecionado: true, novoCliente: false, form: { ...base.form, email: "" } });
     expect(p?.campo).toBe("balcao-cliente-email");
   }
@@ -189,7 +189,7 @@ test("new customer requires email even with PIX Safra outside event mode", () =>
   expect(pendenciaBasica({ ...base, pagamento: "pix_safra", form: { ...base.form, email: "" } })?.campo).toBe("balcao-cliente-email");
 });
 test("shipping without recipient address focuses delivery rather than customer fields", () => {
-  for (const modo of ["sedex", "pac", "frete_fetely", "transportadora"] as const) {
+  for (const modo of ["sedex_hoje", "sedex10", "sedex12", "sedex", "pac", "frete_fetely", "transportadora"] as const) {
     const p = pendenciaBasica({ ...base, modo, form: { ...base.form, numero: "" } });
     expect(p?.card).toBe("entrega"); expect(p?.campo).toBe("balcao-entrega-numero");
   }
@@ -200,4 +200,26 @@ test("existing customers require a phone and serialization strips its punctuatio
 });
 test("editing keeps its prior optional existing contact and collection address rules", () => {
   expect(pendenciaBasica({ ...base, edicao: true, clienteSelecionado: true, novoCliente: false, form: { ...base.form, telefone: "", email: "", cep: "", numero: "" } })).toBeNull();
+});
+test("express Correios cards appear only when quoted ok, in fixed order", () => {
+  expect(modosCorreiosVisiveis([opcao("sedex12", 40, 1), opcao("sedex_hoje", 60, 0), opcao("sedex10", 50, 1, false)])).toEqual(["retirada", "sedex_hoje", "sedex12", "sedex", "pac", "frete_fetely"]);
+  expect(modosCorreiosVisiveis([])).toEqual(["retirada", "sedex", "pac", "frete_fetely"]);
+});
+test("dominance hiding never touches express modes", () => {
+  const r = modalidadesVisiveis([opcao("sedex_hoje", 99, 5), opcao("sedex", 20, 1), opcao("pac", 25, 3)]);
+  expect(r.oculto).toBe("pac"); expect(r.opcoes.map(o => o.modo)).toEqual(["sedex_hoje", "sedex"]);
+});
+test("express mode is kept when re-quoted ok", () => {
+  expect(selecionarModoEntrega([opcao("sedex10", 50, 1)], "sedex10")).toBe("sedex10");
+  expect(selecionarModoEntrega([opcao("sedex", 20, 2)], "sedex_hoje")).toBe("retirada");
+});
+test("expected delivery date reads hoje, amanhã or weekday", () => {
+  const agora = new Date(2026, 10, 30, 10, 0);
+  expect(textoEntregaPrevista("2026-11-30", agora)).toBe("Entrega prevista: hoje");
+  expect(textoEntregaPrevista("2026-12-01", agora)).toBe("Entrega prevista: amanhã");
+  expect(textoEntregaPrevista("2026-12-02", agora)).toBe("Entrega prevista: qua, 02/12");
+  expect(textoEntregaPrevista(null, agora)).toBeNull();
+});
+test("stored express modes are recognised when editing", () => {
+  expect(modoEntregaDe("SEDEX_HOJE")).toBe("sedex_hoje"); expect(modoEntregaDe("sedex12")).toBe("sedex12"); expect(modoEntregaDe("xyz")).toBe("retirada");
 });

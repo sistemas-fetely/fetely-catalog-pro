@@ -54,6 +54,32 @@ export function cpfPrivado(cpf: string | null) {
   return d.length === 11 ? `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**` : "sem CPF";
 }
 
+export const MODOS_EXPRESSO = ["sedex_hoje", "sedex10", "sedex12"] as const;
+export const MODOS_CORREIOS: readonly ModoEntrega[] = [...MODOS_EXPRESSO, "sedex", "pac"];
+const MODOS_VALIDOS: readonly ModoEntrega[] = ["retirada", ...MODOS_CORREIOS, "frete_fetely", "balcao", "transportadora"];
+export const MODO_LABEL: Record<ModoEntrega, string> = { retirada: "Retirada", sedex_hoje: "Correios SEDEX Hoje", sedex10: "Correios SEDEX 10", sedex12: "Correios SEDEX 12", sedex: "Correios SEDEX", pac: "Correios PAC", frete_fetely: "Frete Fetely", balcao: "Entrega imediata — cliente leva agora", transportadora: "Transportadora" };
+export function modoEntregaDe(raw: unknown, padrao: ModoEntrega = "retirada"): ModoEntrega {
+  const m = String(raw ?? "").toLowerCase() as ModoEntrega;
+  return MODOS_VALIDOS.includes(m) ? m : padrao;
+}
+/** Correios cards order: express only when SNCF quoted them ok; SEDEX/PAC/Frete Fetely always listed. */
+export function modosCorreiosVisiveis(opcoes: OpcaoEntrega[]): ModoEntrega[] {
+  const expressos = MODOS_EXPRESSO.filter(m => opcoes.some(o => o.modo === m && o.ok));
+  return ["retirada", ...expressos, "sedex", "pac", "frete_fetely"];
+}
+const dataLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** SNCF data_prevista (YYYY-MM-DD) as "hoje", "amanhã" or "qua, 02/12"; null when absent/invalid. */
+export function textoEntregaPrevista(data: string | null | undefined, agora: Date = new Date()): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(data ?? "");
+  if (!m) return null;
+  const alvo = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const amanha = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1);
+  if (dataLocal(alvo) === dataLocal(agora)) return "Entrega prevista: hoje";
+  if (dataLocal(alvo) === dataLocal(amanha)) return "Entrega prevista: amanhã";
+  const dia = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][alvo.getDay()];
+  return `Entrega prevista: ${dia}, ${m[3]}/${m[2]}`;
+}
+
 // Only compare valid SNCF quotes; never calculate a commercial price locally.
 export function modalidadesVisiveis(opcoes: OpcaoEntrega[]) {
   const sedex = opcoes.find(o => o.modo === "sedex" && o.ok);

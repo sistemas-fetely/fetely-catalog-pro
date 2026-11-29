@@ -2,6 +2,7 @@ import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-route
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { MODO_LABEL } from "@/lib/balcaoPedido";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -332,7 +333,7 @@ function MeusPedidosTab({ escopo, abrirPedidoId, onPedidoAberto }: { escopo: "me
                         )}
                       </TableCell>
                       <TableCell className="whitespace-normal break-words text-xs text-text-secondary">
-                        {p.modal ?? "—"}
+                        {p.modal ? MODO_LABEL[p.modal.toLowerCase() as keyof typeof MODO_LABEL] ?? p.modal : "—"}
                         {p.frete_tipo ? ` · ${p.frete_tipo}` : ""}
                       </TableCell>
                       <TableCell>

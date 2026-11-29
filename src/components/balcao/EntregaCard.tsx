@@ -2,13 +2,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Package, ShoppingBag, Store, Truck, Zap } from "lucide-react";
-import { brl, enderecoParaCotacao, modalidadesVisiveis } from "@/lib/balcaoPedido";
+import { brl, enderecoParaCotacao, MODO_LABEL, modalidadesVisiveis, modosCorreiosVisiveis, textoEntregaPrevista } from "@/lib/balcaoPedido";
 import { EnderecoFields } from "./EnderecoFields";
 import type { ClienteForm, Cotacao, CotacaoTransportadora, ModoEntrega } from "./types";
 
-export const ENTREGA_ICON = { retirada: Store, sedex: Zap, pac: Package, frete_fetely: Truck, balcao: ShoppingBag, transportadora: Truck };
+export const ENTREGA_ICON = { retirada: Store, sedex_hoje: Zap, sedex10: Zap, sedex12: Zap, sedex: Zap, pac: Package, frete_fetely: Truck, balcao: ShoppingBag, transportadora: Truck };
 export function entregaLabel(modo: ModoEntrega, cd: string) {
-  return { retirada: `Retirada no ${cd}`, sedex: "Correios SEDEX", pac: "Correios PAC", frete_fetely: "Frete Fetely", balcao: "Entrega imediata — cliente leva agora", transportadora: "Transportadora" }[modo];
+  return modo === "retirada" ? `Retirada no ${cd}` : MODO_LABEL[modo];
 }
 export function EntregaCard({ form, onCampo, onCepBlur, buscandoCep, cotacao, cotando, semItens, modo, onModo, cd, modoBalcao = false, disabled, enderecoDisabled, erro, erroCep, xpm = false, transportadoras, transportadoraId, onTransportadora, criacao = false }: {
   form: ClienteForm; onCampo: (k: keyof ClienteForm, v: string) => void; onCepBlur: () => void; buscandoCep: boolean;
@@ -29,7 +29,7 @@ export function EntregaCard({ form, onCampo, onCepBlur, buscandoCep, cotacao, co
       {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
       {cotacao?.correios_erro && <p role="alert" className="text-sm text-warning">{cotacao.correios_erro}</p>}
       <div role="radiogroup" aria-label="Modalidade de entrega" className={`grid gap-3 ${modoBalcao ? "" : "sm:grid-cols-2"}`}>
-        {(modoBalcao ? ["balcao" as const] : xpm ? ["transportadora" as const] : ["retirada", "sedex", "pac", "frete_fetely"] as const).filter(m => m !== visiveis.oculto).map(m => {
+        {(modoBalcao ? ["balcao" as const] : xpm ? ["transportadora" as const] : modosCorreiosVisiveis(cotacao?.opcoes ?? [])).filter(m => m !== visiveis.oculto).map(m => {
           const o = visiveis.opcoes.find(x => x.modo === m);
           const ok = o?.ok ?? m === "retirada";
           const selecionada = modoBalcao || xpm || modo === m && ok;
@@ -49,7 +49,7 @@ export function EntregaCard({ form, onCampo, onCepBlur, buscandoCep, cotacao, co
                 {cotando ? <span className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="animate-spin" />cotando…</span> : o && !o.ok ? <span className="text-xs text-muted-foreground">{o.erro ?? "Entrega imediata indisponível"}</span> : null}
               </> : cotando ? <span className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="animate-spin" />cotando…</span> : ok ? <>
                 <span className="flex flex-wrap items-center gap-2"><span className="text-2xl font-semibold">{o ? o.frete_cobrado === 0 ? "Grátis" : brl(o.frete_cobrado) : "—"}</span>{o?.frete_cobrado === 0 && <Badge variant="outline" className="border-success/40 bg-success/10 text-success">Grátis</Badge>}</span>
-                <span className="text-xs text-muted-foreground">{o?.prazo_dias != null ? `Prazo ${o.prazo_dias} dias úteis` : m === "retirada" ? "Retirada no balcão" : ""}</span>
+                <span className="text-xs text-muted-foreground">{textoEntregaPrevista(o?.data_prevista) ?? (o?.prazo_dias != null ? `Prazo ${o.prazo_dias} dias úteis` : m === "retirada" ? "Retirada no balcão" : "")}</span>
               </> : <span className="text-xs text-muted-foreground">{semItens ? "Adicione itens para cotar esta modalidade" : !enderecoParaCotacao(form) ? "Informe o CEP para cotar" : o?.erro || erro || cotacao?.correios_erro || "Modalidade indisponível para este CEP"}</span>}
             </span>
           </Button>;

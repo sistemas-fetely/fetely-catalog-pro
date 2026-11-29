@@ -33,12 +33,12 @@ export function seloSaldoB2c(p: BalcaoProduto, qtd: number, centro: string, rotu
 export const linhaSaldoBusca = (p: BalcaoProduto, centro: string, rotuloCd: string) =>
   saldoScVale(centro) ? `SP: ${saldoDo(p)} · SC: ${saldoScDo(p)} disp.` : `${rotuloCd}: ${saldoDo(p)} disp.`;
 export type Item = BalcaoProduto & { quantidade: number };
-export type ModoEntrega = "retirada" | "sedex" | "pac" | "frete_fetely" | "balcao" | "transportadora";
+export type ModoEntrega = "retirada" | "sedex_hoje" | "sedex10" | "sedex12" | "sedex" | "pac" | "frete_fetely" | "balcao" | "transportadora";
 export type OpcaoTransportadora = { transportadora_id: string; nome: string; valor: number; prazo_dias: number | null };
 export type CotacaoTransportadora = { ok: boolean; peso_usado?: number; opcoes: OpcaoTransportadora[]; recomendada?: string | OpcaoTransportadora | null; erro?: string };
 export type OpcaoEntrega = {
   modo: ModoEntrega; ok: boolean; valor_itens: number; desconto_pedido: number; frete_cobrado: number;
-  valor_total: number; prazo_dias: number | null; gratis: boolean; fonte: string | null;
+  valor_total: number; prazo_dias: number | null; data_prevista?: string | null; gratis: boolean; fonte: string | null;
   avisos: { sku?: string; aviso: string }[]; erro?: string;
 };
 export type Cotacao = { cotacao_id: string; valida_ate: string; correios_erro: string | null; opcoes: OpcaoEntrega[] };

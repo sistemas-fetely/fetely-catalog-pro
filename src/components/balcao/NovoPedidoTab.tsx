@@ -14,7 +14,7 @@ import { useAuth } from "@/store/authStore";
 import { usePhotos } from "@/store/photoStore";
 import { balcao, salvarAlteracaoBalcao, type AlteracaoBalcao } from "@/hooks/useBalcao";
 import { fetchCEP, formatCPF as maskCpf, formatCEP as maskCep, digits as soDigitos } from "@/lib/documento";
-import { balcaoDosCds, brl, clienteParaCriacaoBalcao, enderecoParaCotacao, entregaImediata, exigeEnderecoEntrega, juntarObservacao, normalizarNsu, pendenciaBasica, preencherClientePreservandoEndereco, prepararProximaVenda, selecionarModoEntrega, separarObservacao, somenteBalcao, type Pendencia } from "@/lib/balcaoPedido";
+import { balcaoDosCds, brl, modoEntregaDe, clienteParaCriacaoBalcao, enderecoParaCotacao, entregaImediata, exigeEnderecoEntrega, juntarObservacao, normalizarNsu, pendenciaBasica, preencherClientePreservandoEndereco, prepararProximaVenda, selecionarModoEntrega, separarObservacao, somenteBalcao, type Pendencia } from "@/lib/balcaoPedido";
 import { CD_PADRAO, FORM_VAZIO, type BalcaoCliente, type BalcaoProduto, type Beneficio, type CdInfo, type ClienteForm, type Cotacao, type CotacaoTransportadora, type Item, type MeioPagamento, type ModoEntrega, type PedidoCriado, type PedidoDetalhe } from "./types";
 import { ClienteCard } from "./ClienteCard";
 import { ItensCard } from "./ItensCard";
@@ -62,7 +62,7 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
   formInicial.cep = maskCep(formInicial.cep);
   const cdInicial = String(enderecoOriginal.centro_codigo ?? freteOriginal.centro_codigo ?? CD_PADRAO.codigo);
   const modoInicialRaw = String(enderecoOriginal.modo ?? enderecoOriginal.modal ?? detalhe?.pedido.modal ?? "retirada").toLowerCase();
-  const modoInicial: ModoEntrega = modoInicialRaw === "sedex" || modoInicialRaw === "pac" || modoInicialRaw === "frete_fetely" || modoInicialRaw === "balcao" ? modoInicialRaw : "retirada";
+  const modoInicial: ModoEntrega = ((m: ModoEntrega) => m === "transportadora" ? "retirada" : m)(modoEntregaDe(modoInicialRaw));
   const [motivoAlteracao, setMotivoAlteracao] = useState("");
   const [resultadoEdicao, setResultadoEdicao] = useState<Record<string, unknown> | null>(null);
   const [clienteBase, setClienteBase] = useState(formInicial);
@@ -660,7 +660,7 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
     `Pagamento será refeito: ${brl(detalhe.pedido.valor_liquido)} → ${brl(total)} · ${rotuloPagamentoB2c(pagamento)}` : undefined;
   const submit = () => { if (pendencia) { focarPendencia(); return; } void (detalhe ? salvarEdicao() : criarPedido()); };
   if (criado) return <PedidoResultado criado={criado} pagamento={pagamento} clienteNome={clienteSel?.nome ?? form.nome}
-    clienteTelefone={clienteSel?.telefone ?? form.telefone} clienteEmail={form.email} modo={modoSel} cd={cdRotulo} opcao={opcaoSel} edicao={!!detalhe}
+    clienteTelefone={clienteSel?.telefone ?? form.telefone} clienteEmail={form.email} modo={modoSel} cd={cdRotulo} opcao={opcaoSel} dataPrevistaOriginal={entregaMudou ? null : typeof freteOriginal.data_prevista === "string" ? freteOriginal.data_prevista : null} edicao={!!detalhe}
     resultadoEdicao={resultadoEdicao} totalAnterior={detalhe?.pedido.valor_liquido} gerandoLink={gerandoLink}
     onGerarLink={() => void gerarNovoLink()} onNovo={detalhe ? onVoltar : limparTudo}
     onAbrir={() => detalhe ? onVoltar?.() : onAbrirPedido?.(criado.pedido_id)} onFechar={onFechar ?? onVoltar ?? limparTudo} erro={erros.salvar} />;
