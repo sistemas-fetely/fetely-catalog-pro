@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Copy, Loader2, RefreshCw, Search, Store } from "lucide-react";
+import { Copy, RefreshCw, Search, Store } from "lucide-react";
 import { useAuth } from "@/store/authStore";
 import { balcao } from "@/hooks/useBalcao";
 import { EstoqueTab } from "@/components/balcao/EstoqueTab";
@@ -18,7 +18,7 @@ import { CD_PADRAO, type PedidoDetalhe } from "@/components/balcao/types";
 import { brl } from "@/lib/balcaoPedido";
 import { ITENS_CARRINHO_B2C_KEY, validarItensIniciais, type ItemInicialB2c } from "@/lib/balcaoCarrinho";
 import { exigirUrlPagamentoB2c, rotuloPagamentoB2c, usaLinkPagamentoB2c, type LinkPagamentoB2c } from "@/lib/balcaoPagamento";
-import { LinkPagamento } from "@/components/balcao/LinkPagamento";
+import { AcoesLinhaPedido } from "@/components/balcao/AcoesLinhaPedido";
 export const Route = createFileRoute("/venda-b2c")({
   head: () => ({
     meta: [
@@ -281,7 +281,7 @@ function MeusPedidosTab({ escopo, abrirPedidoId, onPedidoAberto }: { escopo: "me
                   <TableHead>Situação</TableHead>
                   <TableHead>NF</TableHead>
                   <TableHead>Rastreio</TableHead>
-                  <TableHead className="w-24"></TableHead>
+                  <TableHead className="w-36"><span className="sr-only">Ações</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -367,30 +367,9 @@ function MeusPedidosTab({ escopo, abrirPedidoId, onPedidoAberto }: { escopo: "me
                           </span>
                         )}
                       </TableCell>
-                      <TableCell className="w-24 align-top">
-                        <Button variant="outline" size="sm" disabled={abrindoId !== null} onClick={() => void abrir(p.id)}>
-                          {abrindoId === p.id && <Loader2 className="mr-1 h-3 w-3 animate-spin" />} Abrir
-                        </Button>
-                        {!pago && !cancelado && (
-                          <div className="mt-1 flex flex-col items-start gap-1">
-                            {usaLinkPagamentoB2c(p.pagamento) && p.link_pagamento && <LinkPagamento compacto url={p.link_pagamento} nome={p.cliente_nome ?? ""} telefone={p.cliente_telefone} email={p.cliente_email} pedido={p.id_externo ?? ""} total={p.valor_liquido ?? 0} />}
-                            {usaLinkPagamentoB2c(p.pagamento) && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                disabled={gerandoLinkId === p.id}
-                                onClick={() => void gerarNovoLink(p)}
-                              >
-                                {gerandoLinkId === p.id ? (
-                                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                                ) : (
-                                  <RefreshCw className="mr-1 h-3 w-3" />
-                                )}
-                                Novo link
-                              </Button>
-                            )}
-                          </div>
-                        )}
+                      <TableCell className="w-36 align-top">
+                        <AcoesLinhaPedido p={p} userId={userId} abrindo={abrindoId === p.id} gerandoLink={gerandoLinkId === p.id} ocupadoFora={abrindoId !== null && abrindoId !== p.id}
+                          onAbrir={() => void abrir(p.id)} onNovoLink={() => void gerarNovoLink(p)} onCopiarLink={url => copiar(url, "Link copiado")} onCancelado={() => void refetch()} />
                       </TableCell>
                     </TableRow>
                   );

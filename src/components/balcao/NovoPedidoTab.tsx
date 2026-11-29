@@ -24,7 +24,7 @@ import { ResumoPedido } from "./ResumoPedido";
 import { PedidoResultado } from "./PedidoResultado";
 import { CancelarPedidoB2c, PedidoB2cAcoes } from "./PedidoB2cAcoes";
 import { entregaLabel } from "./EntregaCard";
-import { modalidadeB2c, type DadosPedidoB2c } from "@/lib/pedidoB2cPdf";
+import { dadosPdfDoDetalhe, type DadosPedidoB2c } from "@/lib/pedidoB2cPdf";
 import { resolverItensDoCarrinho, type ItemInicialB2c } from "@/lib/balcaoCarrinho";
 import { exigirUrlPagamentoB2c, PAGAMENTO_PADRAO_B2C, pagamentoParaCriacaoB2c, rotuloPagamentoB2c, usaLinkPagamentoB2c, type LinkPagamentoB2c } from "@/lib/balcaoPagamento";
 import { LinkPagamento } from "./LinkPagamento";
@@ -671,15 +671,7 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
     modalidade: entregaLabel(modoSel, cdRotulo), dataPrevista: opcaoSel?.data_prevista ?? (entregaMudou ? null : typeof freteOriginal.data_prevista === "string" ? freteOriginal.data_prevista : null),
     total: criado.valor_total, pagamento: rotuloPagamentoB2c(pagamento), pago: false, bonificado: pagamento === "bonificacao", link: criado.link_pagamento,
   } : null;
-  const dadosDetalhe: DadosPedidoB2c | null = detalhe ? {
-    numero: detalhe.pedido.id_externo, data: detalhe.pedido.criado_em ?? new Date().toISOString(), vendedor: detalhe.pedido.vendedor_nome,
-    cliente: { nome: detalhe.cliente.nome, cpf: detalhe.cliente.cpf, telefone: detalhe.cliente.telefone, email: detalhe.cliente.email },
-    itens: detalhe.pedido.itens.map(i => ({ codigo: i.sku, descricao: i.descricao, quantidade: i.quantidade, unitario: i.valor_unitario })),
-    subtotal: detalhe.pedido.valor_bruto, desconto: Math.max(0, detalhe.pedido.valor_bruto + detalhe.pedido.valor_frete - detalhe.pedido.valor_liquido), frete: detalhe.pedido.valor_frete,
-    modalidade: modalidadeB2c(detalhe.pedido.modal ?? detalhe.pedido.frete_tipo), dataPrevista: typeof freteOriginal.data_prevista === "string" ? freteOriginal.data_prevista : null,
-    total: detalhe.pedido.valor_liquido, pagamento: rotuloPagamentoB2c(detalhe.pedido.pagamento), pago: !!detalhe.pedido.pagamento_confirmado_em,
-    bonificado: detalhe.pedido.pagamento === "sem_pagamento", cancelado: !!detalhe.pedido.cancelado_em, link: detalhe.pedido.link_pagamento,
-  } : null;
+  const dadosDetalhe: DadosPedidoB2c | null = detalhe ? dadosPdfDoDetalhe(detalhe) : null;
   if (criado) return <PedidoResultado criado={criado} pagamento={pagamento} clienteNome={clienteSel?.nome ?? form.nome}
     clienteTelefone={clienteSel?.telefone ?? form.telefone} clienteEmail={form.email} modo={modoSel} cd={cdRotulo} opcao={opcaoSel} dataPrevistaOriginal={entregaMudou ? null : typeof freteOriginal.data_prevista === "string" ? freteOriginal.data_prevista : null} edicao={!!detalhe}
     resultadoEdicao={resultadoEdicao} totalAnterior={detalhe?.pedido.valor_liquido} gerandoLink={gerandoLink}

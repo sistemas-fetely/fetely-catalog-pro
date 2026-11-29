@@ -44,3 +44,24 @@ test("Cancelar só aparece com permissoes.cancelar em pedido aberto", () => {
   expect(podeCancelarB2c(d(true, null, "2026-11-29"))).toBe(false);
   expect(podeCancelarB2c(null)).toBe(false);
 });
+
+test("ícone Cancelar da lista: aguardando pagamento, sem pagamento, sem NF e não cancelado", async () => {
+  const { podeCancelarLinhaB2c } = await import("./balcaoPedido");
+  const l = { pagamento_confirmado_em: null, cancelado_em: null, estagio: "aguardando_pagamento", nf_numero: null };
+  expect(podeCancelarLinhaB2c(l)).toBe(true);
+  expect(podeCancelarLinhaB2c({ ...l, estagio: "separacao" })).toBe(false);
+  expect(podeCancelarLinhaB2c({ ...l, nf_numero: "123" })).toBe(false);
+  expect(podeCancelarLinhaB2c({ ...l, pagamento_confirmado_em: "2026-11-29" })).toBe(false);
+  expect(podeCancelarLinhaB2c({ ...l, cancelado_em: "2026-11-29" })).toBe(false);
+});
+test("detalhe do SNCF vira dados do PDF com data prevista e desconto", async () => {
+  const { dadosPdfDoDetalhe } = await import("./pedidoB2cPdf");
+  const d = dadosPdfDoDetalhe({
+    pedido: { id: "1", id_externo: "VD-9", estagio: "aguardando_pagamento", situacao: null, valor_bruto: 100, valor_frete: 10, valor_liquido: 100, frete_tipo: null, modal: "sedex10",
+      endereco_entrega: { frete: { data_prevista: "2026-12-02" } }, itens: [{ sku: "A", descricao: "Prato", quantidade: 2, valor_unitario: 50 }], observacao: null,
+      pagamento: "pix_safra" as never, link_pagamento: "https://x", pagamento_confirmado_em: null, nf_numero: null, vendedor_nome: "Rafa", cancelado_em: null },
+    cliente: { id: "c", nome: "Ana", cpf: null, telefone: null, email: "a@b.com", cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null },
+    permissoes: { eh_dono: true, editar_itens: true, trocar_meio: true, editar_cliente: true, motivo_bloqueio: null },
+  });
+  expect(d).toMatchObject({ numero: "VD-9", desconto: 10, dataPrevista: "2026-12-02", modalidade: "Correios SEDEX 10", link: "https://x", pago: false });
+});

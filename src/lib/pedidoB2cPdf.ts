@@ -1,5 +1,7 @@
 // B2C (Venda Direta) order PDF: pure content assembly + jsPDF render following the B2B orderPdf header.
+import type { PedidoDetalhe } from "@/components/balcao/types";
 import { MODO_LABEL, modoEntregaDe, textoEntregaPrevista } from "@/lib/balcaoPedido";
+import { rotuloPagamentoB2c } from "@/lib/balcaoPagamento";
 
 export type DadosPedidoB2c = {
   numero: string; data: string; vendedor: string | null;
@@ -101,4 +103,19 @@ export function mensagemEmailB2c(d: DadosPedidoB2c) {
   const c = conteudoPedidoB2cPdf(d);
   const base = `Olá, ${d.cliente.nome.split(" ")[0] || "cliente"}!\n\nSegue em anexo o seu pedido Fetély ${d.numero}, no total de ${brl(d.total)}.`;
   return c.link ? `${base}\n\nPara pagar, use o link: ${c.link}\n\nObrigado!` : `${base}\n\nObrigado!`;
+}
+
+/** Maps the SNCF balcao_detalhe payload to PDF data (used by the detail screen and the list row). */
+export function dadosPdfDoDetalhe(d: PedidoDetalhe): DadosPedidoB2c {
+  const end = d.pedido.endereco_entrega && typeof d.pedido.endereco_entrega === "object" ? d.pedido.endereco_entrega : {};
+  const frete = end.frete && typeof end.frete === "object" ? end.frete as Record<string, unknown> : {};
+  return {
+    numero: d.pedido.id_externo, data: d.pedido.criado_em ?? new Date().toISOString(), vendedor: d.pedido.vendedor_nome,
+    cliente: { nome: d.cliente.nome, cpf: d.cliente.cpf, telefone: d.cliente.telefone, email: d.cliente.email },
+    itens: d.pedido.itens.map(i => ({ codigo: i.sku, descricao: i.descricao, quantidade: i.quantidade, unitario: i.valor_unitario })),
+    subtotal: d.pedido.valor_bruto, desconto: Math.max(0, d.pedido.valor_bruto + d.pedido.valor_frete - d.pedido.valor_liquido), frete: d.pedido.valor_frete,
+    modalidade: modalidadeB2c(d.pedido.modal ?? d.pedido.frete_tipo), dataPrevista: typeof frete.data_prevista === "string" ? frete.data_prevista : null,
+    total: d.pedido.valor_liquido, pagamento: rotuloPagamentoB2c(d.pedido.pagamento), pago: !!d.pedido.pagamento_confirmado_em,
+    bonificado: d.pedido.pagamento === "sem_pagamento", cancelado: !!d.pedido.cancelado_em, link: d.pedido.link_pagamento,
+  };
 }

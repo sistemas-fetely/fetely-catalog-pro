@@ -166,3 +166,8 @@ export function pendenciaBasica(a: {
 export function podeCancelarB2c(d: { pedido: { pagamento_confirmado_em: string | null; cancelado_em: string | null }; permissoes: { cancelar?: boolean } } | null | undefined): boolean {
   return !!d?.permissoes.cancelar && !d.pedido.pagamento_confirmado_em && !d.pedido.cancelado_em;
 }
+
+/** List-row cancel icon: open, awaiting payment and without NF; SNCF re-validates on submit. */
+export function podeCancelarLinhaB2c(p: { pagamento_confirmado_em: string | null; cancelado_em: string | null; estagio: string | null; nf_numero: string | null }): boolean {
+  return !p.pagamento_confirmado_em && !p.cancelado_em && p.estagio === "aguardando_pagamento" && !p.nf_numero;
+}
