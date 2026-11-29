@@ -176,6 +176,13 @@
       "when": 1795987139785,
       "tag": "0024_preco_canal_base_site",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795987580295,
+      "tag": "0025_preco_site_historico",
+      "breakpoints": true
     }
   ]
 }

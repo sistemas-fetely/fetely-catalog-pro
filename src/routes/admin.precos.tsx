@@ -14,6 +14,7 @@ export const Route = createFileRoute("/admin/precos")({
 interface ProductRow {
   id: string;
   sku: string;
+  cod_cadastro: string | null;
   nome_comercial: string;
   colecao: string | null;
   cor_nome: string | null;
@@ -68,6 +69,7 @@ function PrecosTablePage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editVarejo, setEditVarejo] = useState("");
   const [editAtacado, setEditAtacado] = useState("");
+  const [editSite, setEditSite] = useState("");
   const [editObs, setEditObs] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -97,8 +99,8 @@ function PrecosTablePage() {
     void loadCanais();
     const { data, error } = await supabase
       .from("products")
-      .select("id, sku, nome_comercial, colecao, cor_nome, preco_varejo, preco_site, preco_atacado, ativo")
-      .order("nome_comercial", { ascending: true })
+      .select("id, sku, cod_cadastro, nome_comercial, colecao, cor_nome, preco_varejo, preco_site, preco_atacado, ativo")
+      .order("cod_cadastro", { ascending: true, nullsFirst: false })
       .limit(5000);
     if (!error && data) {
       setRows(data as ProductRow[]);
@@ -152,6 +154,7 @@ function PrecosTablePage() {
       if (!q) return true;
       return (
         r.sku.toLowerCase().includes(q) ||
+        (r.cod_cadastro ?? "").toLowerCase().includes(q) ||
         (r.nome_comercial ?? "").toLowerCase().includes(q) ||
         (r.colecao ?? "").toLowerCase().includes(q) ||
         (r.cor_nome ?? "").toLowerCase().includes(q)
@@ -163,6 +166,7 @@ function PrecosTablePage() {
     setEditingId(r.id);
     setEditVarejo(String(r.preco_varejo ?? 0));
     setEditAtacado(String(r.preco_atacado ?? 0));
+    setEditSite(Number(r.preco_site) > 0 ? String(r.preco_site) : "");
     setEditObs("");
   };
 
@@ -183,7 +187,13 @@ function PrecosTablePage() {
       toast.error("Informe valores numéricos válidos.");
       return;
     }
-    if (novoVarejo === Number(r.preco_varejo) && novoAtacado === Number(r.preco_atacado)) {
+    const novoSite = editSite.trim() === "" ? 0 : parseNum(editSite);
+    if (!Number.isFinite(novoSite) || novoSite < 0) {
+      toast.error("Informe um Preço Site válido (ou deixe vazio).");
+      return;
+    }
+    const siteAtual = Number(r.preco_site) > 0 ? Number(r.preco_site) : 0;
+    if (novoVarejo === Number(r.preco_varejo) && novoAtacado === Number(r.preco_atacado) && novoSite === siteAtual) {
       toast.info("Nenhuma alteração de preço.");
       cancelEdit();
       return;
@@ -206,6 +216,7 @@ function PrecosTablePage() {
       product_id: r.id,
       preco_atacado: novoAtacado,
       preco_varejo: novoVarejo,
+      preco_site: novoSite,
       ativo: true,
       criado_por_id: uid,
       criado_por_nome: nomeUsuario,
@@ -298,8 +309,8 @@ function PrecosTablePage() {
       const ws = wb.addWorksheet("Tabela de Preço");
 
       const headers = [
-        "SKU", "Produto", "Coleção", "Cor", "Preço Varejo", "Preço Atacado",
-        "Atacado -5%", "Atacado -10%", "Atacado -15%", "Atacado -20%", "Atacado -25%",
+        "Cód.", "SKU", "Produto", "Coleção", "Cor", "Preço Varejo", "Preço Atacado",
+        "Atacado -5%", "Atacado -10%", "Atacado -15%", "Atacado -20%", "Atacado -25%", "Preço Site",
         ...canais.map((c) => `${c.rotulo} (${fmtPct(Number(c.percentual))})`),
       ];
       ws.addRow(headers);
@@ -314,6 +325,7 @@ function PrecosTablePage() {
       filtered.forEach((r) => {
         const baseAtacado = Number(r.preco_atacado);
         const row = [
+          r.cod_cadastro ?? "",
           r.sku,
           r.nome_comercial,
           r.colecao ?? "",
@@ -325,17 +337,18 @@ function PrecosTablePage() {
           baseAtacado * 0.85,
           baseAtacado * 0.80,
           baseAtacado * 0.75,
+          Number(r.preco_site) > 0 ? Number(r.preco_site) : null,
           ...canais.map((c) => calcularPrecoCanal(r, c)),
         ];
         ws.addRow(row);
       });
 
       ws.columns.forEach((col, idx) => {
-        if (idx >= 4) {
+        if (idx >= 5) {
           col.numFmt = "R$ #,##0.00";
           col.width = 16;
         } else {
-          col.width = idx === 1 ? 40 : 22;
+          col.width = idx === 2 ? 40 : idx === 0 ? 12 : 22;
         }
       });
 
@@ -418,7 +431,7 @@ function PrecosTablePage() {
           <table className="w-full text-sm">
             <thead className="bg-surface-hover text-xs uppercase tracking-wider text-text-secondary">
               <tr>
-                <th className="sticky left-0 z-10 bg-surface-hover px-4 py-3 text-left">SKU</th>
+                <th className="sticky left-0 z-10 bg-surface-hover px-4 py-3 text-left">Cód.</th>
                 <th className="px-4 py-3 text-left">Produto</th>
                 <th className="px-4 py-3 text-left">Coleção</th>
                 <th className="px-4 py-3 text-left">Cor</th>
@@ -428,6 +441,7 @@ function PrecosTablePage() {
                     {d === 0 ? "Preço Atacado" : `Atacado -${d}%`}
                   </th>
                 ))}
+                <th className="px-4 py-3 text-right">Preço Site</th>
                 {canais.map((c) => (
                   <th
                     key={c.slug}
@@ -501,13 +515,13 @@ function PrecosTablePage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6 + DISCOUNTS.length + canais.length} className="px-4 py-8 text-center text-text-secondary">
+                  <td colSpan={7 + DISCOUNTS.length + canais.length} className="px-4 py-8 text-center text-text-secondary">
                     Carregando...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6 + DISCOUNTS.length + canais.length} className="px-4 py-8 text-center text-text-secondary">
+                  <td colSpan={7 + DISCOUNTS.length + canais.length} className="px-4 py-8 text-center text-text-secondary">
                     Nenhum produto encontrado.
                   </td>
                 </tr>
@@ -517,7 +531,7 @@ function PrecosTablePage() {
                   return (
                     <Fragment key={r.id}>
                       <tr key={r.id} className="border-t border-border hover:bg-surface-hover">
-                        <td className="sticky left-0 z-10 bg-surface px-4 py-3 font-mono text-xs">{r.sku}</td>
+                        <td className="sticky left-0 z-10 bg-surface px-4 py-3 font-mono text-xs" title={`SKU: ${r.sku}`}>{r.cod_cadastro ?? "—"}</td>
                         <td className="px-4 py-3">{r.nome_comercial}</td>
                         <td className="px-4 py-3 text-text-secondary">{r.colecao ?? "—"}</td>
                         <td className="px-4 py-3 text-text-secondary">{r.cor_nome ?? "—"}</td>
@@ -561,11 +575,40 @@ function PrecosTablePage() {
                             </td>
                           );
                         })}
+                        <td className="px-4 py-3 text-right">
+                          {isEditing ? (
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              placeholder="sem preço"
+                              aria-label="Preço Site"
+                              value={editSite}
+                              onChange={(e) => setEditSite(e.target.value)}
+                              className="w-24 rounded border border-border bg-background px-2 py-1 text-right text-sm"
+                            />
+                          ) : Number(r.preco_site) > 0 ? (
+                            brl(r.preco_site)
+                          ) : (
+                            <span className="rounded bg-surface-hover px-1.5 py-0.5 text-[10px] text-text-secondary">sem preço site</span>
+                          )}
+                        </td>
                         {canais.map((c) => {
                           const varejo = isEditing ? parseNum(editVarejo) || 0 : Number(r.preco_varejo);
+                          const site = isEditing ? parseNum(editSite) || 0 : Number(r.preco_site) || 0;
+                          const reserva = c.base === "site" && !(site > 0);
                           return (
                             <td key={c.slug} className="px-4 py-3 text-right text-text-primary">
-                              {brl(calcularPrecoCanal({ ...r, preco_varejo: varejo }, c))}
+                              {brl(calcularPrecoCanal({ ...r, preco_varejo: varejo, preco_site: site }, c))}
+                              {reserva && (
+                                <span
+                                  className="ml-1 cursor-help text-[10px] text-amber-500"
+                                  title="Sem preço do site — calculado sobre o varejo"
+                                  aria-label="Sem preço do site — calculado sobre o varejo"
+                                >
+                                  *V
+                                </span>
+                              )}
                             </td>
                           );
                         })}
@@ -608,7 +651,7 @@ function PrecosTablePage() {
                       </tr>
                       {isEditing && (
                         <tr key={`${r.id}-obs`} className="border-t border-border bg-surface-hover/40">
-                          <td colSpan={6 + DISCOUNTS.length + canais.length} className="px-4 py-2">
+                          <td colSpan={7 + DISCOUNTS.length + canais.length} className="px-4 py-2">
                             <input
                               type="text"
                               placeholder="Observação (opcional) — ex: reajuste anual, promoção..."

@@ -2598,6 +2598,8 @@ export type Database = {
           observacao: string | null
           preco_atacado_anterior: number | null
           preco_atacado_novo: number | null
+          preco_site_anterior: number | null
+          preco_site_novo: number | null
           preco_varejo_anterior: number | null
           preco_varejo_novo: number | null
           product_id: string
@@ -2615,6 +2617,8 @@ export type Database = {
           observacao?: string | null
           preco_atacado_anterior?: number | null
           preco_atacado_novo?: number | null
+          preco_site_anterior?: number | null
+          preco_site_novo?: number | null
           preco_varejo_anterior?: number | null
           preco_varejo_novo?: number | null
           product_id: string
@@ -2632,6 +2636,8 @@ export type Database = {
           observacao?: string | null
           preco_atacado_anterior?: number | null
           preco_atacado_novo?: number | null
+          preco_site_anterior?: number | null
+          preco_site_novo?: number | null
           preco_varejo_anterior?: number | null
           preco_varejo_novo?: number | null
           product_id?: string
@@ -2650,6 +2656,7 @@ export type Database = {
           id: string
           observacao: string | null
           preco_atacado: number
+          preco_site: number | null
           preco_varejo: number
           product_id: string
           updated_at: string
@@ -2664,6 +2671,7 @@ export type Database = {
           id?: string
           observacao?: string | null
           preco_atacado?: number
+          preco_site?: number | null
           preco_varejo?: number
           product_id: string
           updated_at?: string
@@ -2678,6 +2686,7 @@ export type Database = {
           id?: string
           observacao?: string | null
           preco_atacado?: number
+          preco_site?: number | null
           preco_varejo?: number
           product_id?: string
           updated_at?: string
