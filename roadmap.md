@@ -91,3 +91,4 @@
 - [x] Typecheck + build OK
 
 - [x] Botão "Cancelar pedido" no resumo da Venda B2C (só criação), com confirmação e foco na busca do cliente
+- [x] Edição comercial B2C: ações de link na lista e no detalhe deixam de exigir `eh_dono` (aparecem para qualquer vendedor com pedido não pago/cancelado) e o cabeçalho avisa "Pedido de {vendedor_nome} — você pode editar até o pagamento"; 89+35+127+45 testes passam, typecheck limpo, build OK, sem publicação.
