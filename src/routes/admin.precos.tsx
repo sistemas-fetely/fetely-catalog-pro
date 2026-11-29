@@ -37,6 +37,17 @@ interface HistRow {
 
 const DISCOUNTS = [0, 5, 10, 15, 20, 25] as const;
 
+type CanalParam = {
+  slug: string;
+  rotulo: string;
+  percentual: number;
+  atualizado_em: string | null;
+  atualizado_por_nome: string | null;
+};
+
+const fmtPct = (n: number) =>
+  `${n >= 0 ? "+" : ""}${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+
 const brl = (n: number | null | undefined) =>
   n == null
     ? "—"
@@ -63,8 +74,23 @@ function PrecosTablePage() {
 
   const [lastSync, setLastSync] = useState<Date | null>(null);
 
+  const [canais, setCanais] = useState<CanalParam[]>([]);
+  const [editCanalSlug, setEditCanalSlug] = useState<string | null>(null);
+  const [editCanalPct, setEditCanalPct] = useState("");
+  const [savingCanal, setSavingCanal] = useState(false);
+
+  const loadCanais = async () => {
+    const { data, error } = await (supabase as any)
+      .from("preco_canal_parametro")
+      .select("slug, rotulo, percentual, atualizado_em, atualizado_por_nome")
+      .eq("ativo", true)
+      .order("ordem", { ascending: true });
+    if (!error && data) setCanais(data as CanalParam[]);
+  };
+
   const loadProducts = async () => {
     setLoading(true);
+    void loadCanais();
     const { data, error } = await supabase
       .from("products")
       .select("id, sku, nome_comercial, colecao, cor_nome, preco_varejo, preco_atacado, ativo")
@@ -95,6 +121,13 @@ function PrecosTablePage() {
         { event: "INSERT", schema: "public", table: "product_prices" },
         () => {
           loadProducts();
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "preco_canal_parametro" },
+        () => {
+          loadCanais();
         },
       )
       .subscribe();
@@ -185,6 +218,53 @@ function PrecosTablePage() {
     await loadProducts();
   };
 
+  const startEditCanal = (c: CanalParam) => {
+    setEditCanalSlug(c.slug);
+    setEditCanalPct(String(c.percentual ?? 0));
+  };
+
+  const cancelEditCanal = () => {
+    setEditCanalSlug(null);
+    setEditCanalPct("");
+  };
+
+  const saveCanal = async (c: CanalParam) => {
+    const pct = parseNum(editCanalPct);
+    if (!Number.isFinite(pct) || pct <= -100) {
+      toast.error("Informe um percentual numérico maior que -100.");
+      return;
+    }
+    setSavingCanal(true);
+    const { data: userData } = await supabase.auth.getUser();
+    const uid = userData.user?.id ?? null;
+    let nomeUsuario: string | null = null;
+    if (uid) {
+      const { data: prof } = await supabase
+        .from("profiles")
+        .select("nome_completo")
+        .eq("id", uid)
+        .maybeSingle();
+      nomeUsuario = prof?.nome_completo ?? userData.user?.email ?? null;
+    }
+    const { error } = await (supabase as any)
+      .from("preco_canal_parametro")
+      .update({
+        percentual: pct,
+        atualizado_em: new Date().toISOString(),
+        atualizado_por_id: uid,
+        atualizado_por_nome: nomeUsuario,
+      })
+      .eq("slug", c.slug);
+    setSavingCanal(false);
+    if (error) {
+      toast.error(`Erro ao salvar percentual: ${error.message}`);
+      return;
+    }
+    toast.success(`${c.rotulo} atualizado para ${fmtPct(pct)}.`);
+    cancelEditCanal();
+    await loadCanais();
+  };
+
   const openHistory = async (r: ProductRow) => {
     setHistoryFor(r);
     setHistory([]);
@@ -209,6 +289,7 @@ function PrecosTablePage() {
       const headers = [
         "SKU", "Produto", "Coleção", "Cor", "Preço Varejo", "Preço Atacado",
         "Atacado -5%", "Atacado -10%", "Atacado -15%", "Atacado -20%", "Atacado -25%",
+        ...canais.map((c) => `${c.rotulo} (${fmtPct(Number(c.percentual))})`),
       ];
       ws.addRow(headers);
 
@@ -233,6 +314,7 @@ function PrecosTablePage() {
           baseAtacado * 0.85,
           baseAtacado * 0.80,
           baseAtacado * 0.75,
+          ...canais.map((c) => Number(r.preco_varejo) * (1 + Number(c.percentual) / 100)),
         ];
         ws.addRow(row);
       });
@@ -335,19 +417,69 @@ function PrecosTablePage() {
                     {d === 0 ? "Preço Atacado" : `Atacado -${d}%`}
                   </th>
                 ))}
+                {canais.map((c) => (
+                  <th
+                    key={c.slug}
+                    className="px-4 py-3 text-right"
+                    title={`Calculado sobre o Preço Varejo · alterado por ${c.atualizado_por_nome ?? "—"} em ${
+                      c.atualizado_em ? new Date(c.atualizado_em).toLocaleString("pt-BR") : "—"
+                    }`}
+                  >
+                    <div>{c.rotulo}</div>
+                    {editCanalSlug === c.slug ? (
+                      <div className="mt-1 flex items-center justify-end gap-1 normal-case">
+                        <input
+                          type="number"
+                          step="0.01"
+                          autoFocus
+                          value={editCanalPct}
+                          onChange={(e) => setEditCanalPct(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") saveCanal(c);
+                            if (e.key === "Escape") cancelEditCanal();
+                          }}
+                          aria-label={`Percentual ${c.rotulo}`}
+                          className="w-16 rounded border border-border bg-background px-1 py-0.5 text-right text-xs"
+                        />
+                        <button
+                          onClick={() => saveCanal(c)}
+                          disabled={savingCanal}
+                          aria-label="Salvar percentual"
+                          className="rounded bg-emerald-500/15 p-1 text-emerald-500 hover:bg-emerald-500/25 disabled:opacity-50"
+                        >
+                          <Check className="h-3 w-3" />
+                        </button>
+                        <button
+                          onClick={cancelEditCanal}
+                          aria-label="Cancelar"
+                          className="rounded bg-surface p-1 text-text-secondary hover:bg-background"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => startEditCanal(c)}
+                        className="mt-0.5 inline-flex items-center gap-1 normal-case text-text-secondary hover:text-text-primary"
+                      >
+                        {fmtPct(Number(c.percentual))} <Pencil className="h-3 w-3" />
+                      </button>
+                    )}
+                  </th>
+                ))}
                 <th className="px-4 py-3 text-right">Ações</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6 + DISCOUNTS.length} className="px-4 py-8 text-center text-text-secondary">
+                  <td colSpan={6 + DISCOUNTS.length + canais.length} className="px-4 py-8 text-center text-text-secondary">
                     Carregando...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6 + DISCOUNTS.length} className="px-4 py-8 text-center text-text-secondary">
+                  <td colSpan={6 + DISCOUNTS.length + canais.length} className="px-4 py-8 text-center text-text-secondary">
                     Nenhum produto encontrado.
                   </td>
                 </tr>
@@ -401,6 +533,14 @@ function PrecosTablePage() {
                             </td>
                           );
                         })}
+                        {canais.map((c) => {
+                          const varejo = isEditing ? parseNum(editVarejo) || 0 : Number(r.preco_varejo);
+                          return (
+                            <td key={c.slug} className="px-4 py-3 text-right text-text-primary">
+                              {brl(varejo * (1 + Number(c.percentual) / 100))}
+                            </td>
+                          );
+                        })}
                         <td className="px-4 py-3 text-right">
                           {isEditing ? (
                             <div className="flex justify-end gap-1">
@@ -440,7 +580,7 @@ function PrecosTablePage() {
                       </tr>
                       {isEditing && (
                         <tr key={`${r.id}-obs`} className="border-t border-border bg-surface-hover/40">
-                          <td colSpan={6 + DISCOUNTS.length} className="px-4 py-2">
+                          <td colSpan={6 + DISCOUNTS.length + canais.length} className="px-4 py-2">
                             <input
                               type="text"
                               placeholder="Observação (opcional) — ex: reajuste anual, promoção..."
