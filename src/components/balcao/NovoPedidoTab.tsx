@@ -668,7 +668,9 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
     {detalhe && <div className="space-y-2"><Button variant="outline" onClick={onVoltar}>Voltar para meus pedidos</Button>
       <h2 className="text-lg font-medium">{detalhe.pedido.id_externo}</h2>
       <p className="text-sm text-muted-foreground">{detalhe.pedido.situacao ?? detalhe.pedido.estagio} · {rotuloPagamentoB2c(detalhe.pedido.pagamento)} · Total {brl(detalhe.pedido.valor_liquido)}{detalhe.pedido.nf_numero ? ` · NF ${detalhe.pedido.nf_numero}` : ""}</p>
-      {detalhe.permissoes.eh_dono && !detalhe.pedido.pagamento_confirmado_em && !detalhe.pedido.cancelado_em && usaLinkPagamentoB2c(detalhe.pedido.pagamento) && detalhe.pedido.link_pagamento &&
+      {!detalhe.permissoes.eh_dono && detalhe.pedido.vendedor_nome && !detalhe.pedido.pagamento_confirmado_em && !detalhe.pedido.cancelado_em &&
+        <p className="text-xs text-muted-foreground">Pedido de {detalhe.pedido.vendedor_nome} — você pode editar até o pagamento</p>}
+      {!detalhe.pedido.pagamento_confirmado_em && !detalhe.pedido.cancelado_em && usaLinkPagamentoB2c(detalhe.pedido.pagamento) && detalhe.pedido.link_pagamento &&
         <LinkPagamento url={detalhe.pedido.link_pagamento} nome={detalhe.cliente.nome} telefone={detalhe.cliente.telefone} email={detalhe.cliente.email} pedido={detalhe.pedido.id_externo} total={detalhe.pedido.valor_liquido} />}
       {(detalhe.permissoes.motivo_bloqueio || !podeEditar) && <p role="status" className="rounded-md border p-3 text-sm">{detalhe.permissoes.motivo_bloqueio ?? "Pedido disponível somente para leitura"}</p>}
     </div>}

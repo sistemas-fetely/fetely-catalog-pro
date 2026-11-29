@@ -288,7 +288,6 @@ function MeusPedidosTab({ escopo, abrirPedidoId, onPedidoAberto }: { escopo: "me
                 {filtrados.map((p) => {
                   const pago = !!p.pagamento_confirmado_em;
                   const cancelado = !!p.cancelado_em;
-                  const dono = p.eh_dono !== false;
                   return (
                     <TableRow key={p.id}>
                       <TableCell>
@@ -372,7 +371,7 @@ function MeusPedidosTab({ escopo, abrirPedidoId, onPedidoAberto }: { escopo: "me
                         <Button variant="outline" size="sm" disabled={abrindoId !== null} onClick={() => void abrir(p.id)}>
                           {abrindoId === p.id && <Loader2 className="mr-1 h-3 w-3 animate-spin" />} Abrir
                         </Button>
-                        {dono && !pago && !cancelado && (
+                        {!pago && !cancelado && (
                           <div className="mt-1 flex flex-col items-start gap-1">
                             {usaLinkPagamentoB2c(p.pagamento) && p.link_pagamento && <LinkPagamento compacto url={p.link_pagamento} nome={p.cliente_nome ?? ""} telefone={p.cliente_telefone} email={p.cliente_email} pedido={p.id_externo ?? ""} total={p.valor_liquido ?? 0} />}
                             {usaLinkPagamentoB2c(p.pagamento) && (
