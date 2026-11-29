@@ -2507,6 +2507,80 @@ export type Database = {
           },
         ]
       }
+      preco_canal_parametro: {
+        Row: {
+          ativo: boolean
+          atualizado_em: string
+          atualizado_por_id: string | null
+          atualizado_por_nome: string | null
+          base: string
+          ordem: number
+          percentual: number
+          rotulo: string
+          slug: string
+        }
+        Insert: {
+          ativo?: boolean
+          atualizado_em?: string
+          atualizado_por_id?: string | null
+          atualizado_por_nome?: string | null
+          base?: string
+          ordem?: number
+          percentual: number
+          rotulo: string
+          slug: string
+        }
+        Update: {
+          ativo?: boolean
+          atualizado_em?: string
+          atualizado_por_id?: string | null
+          atualizado_por_nome?: string | null
+          base?: string
+          ordem?: number
+          percentual?: number
+          rotulo?: string
+          slug?: string
+        }
+        Relationships: []
+      }
+      preco_canal_parametro_historico: {
+        Row: {
+          alterado_por_id: string | null
+          alterado_por_nome: string | null
+          criado_em: string
+          id: string
+          percentual_anterior: number | null
+          percentual_novo: number
+          slug: string
+        }
+        Insert: {
+          alterado_por_id?: string | null
+          alterado_por_nome?: string | null
+          criado_em?: string
+          id?: string
+          percentual_anterior?: number | null
+          percentual_novo: number
+          slug: string
+        }
+        Update: {
+          alterado_por_id?: string | null
+          alterado_por_nome?: string | null
+          criado_em?: string
+          id?: string
+          percentual_anterior?: number | null
+          percentual_novo?: number
+          slug?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "preco_canal_parametro_historico_slug_fkey"
+            columns: ["slug"]
+            isOneToOne: false
+            referencedRelation: "preco_canal_parametro"
+            referencedColumns: ["slug"]
+          },
+        ]
+      }
       product_price_history: {
         Row: {
           acao: string
