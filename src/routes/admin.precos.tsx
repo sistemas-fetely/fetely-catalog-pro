@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
+import { calcularPrecoCanal, type BasePrecoCanal } from "@/lib/precoCanal";
 
 export const Route = createFileRoute("/admin/precos")({
   component: PrecosTablePage,
@@ -17,6 +18,7 @@ interface ProductRow {
   colecao: string | null;
   cor_nome: string | null;
   preco_varejo: number;
+  preco_site: number | null;
   preco_atacado: number;
   ativo: boolean;
 }
@@ -40,6 +42,7 @@ const DISCOUNTS = [0, 5, 10, 15, 20, 25] as const;
 type CanalParam = {
   slug: string;
   rotulo: string;
+  base: BasePrecoCanal;
   percentual: number;
   atualizado_em: string | null;
   atualizado_por_nome: string | null;
@@ -77,12 +80,13 @@ function PrecosTablePage() {
   const [canais, setCanais] = useState<CanalParam[]>([]);
   const [editCanalSlug, setEditCanalSlug] = useState<string | null>(null);
   const [editCanalPct, setEditCanalPct] = useState("");
+  const [editCanalBase, setEditCanalBase] = useState<BasePrecoCanal>("varejo");
   const [savingCanal, setSavingCanal] = useState(false);
 
   const loadCanais = async () => {
     const { data, error } = await (supabase as any)
       .from("preco_canal_parametro")
-      .select("slug, rotulo, percentual, atualizado_em, atualizado_por_nome")
+      .select("slug, rotulo, base, percentual, atualizado_em, atualizado_por_nome")
       .eq("ativo", true)
       .order("ordem", { ascending: true });
     if (!error && data) setCanais(data as CanalParam[]);
@@ -93,7 +97,7 @@ function PrecosTablePage() {
     void loadCanais();
     const { data, error } = await supabase
       .from("products")
-      .select("id, sku, nome_comercial, colecao, cor_nome, preco_varejo, preco_atacado, ativo")
+      .select("id, sku, nome_comercial, colecao, cor_nome, preco_varejo, preco_site, preco_atacado, ativo")
       .order("nome_comercial", { ascending: true })
       .limit(5000);
     if (!error && data) {
@@ -221,11 +225,13 @@ function PrecosTablePage() {
   const startEditCanal = (c: CanalParam) => {
     setEditCanalSlug(c.slug);
     setEditCanalPct(String(c.percentual ?? 0));
+    setEditCanalBase(c.base);
   };
 
   const cancelEditCanal = () => {
     setEditCanalSlug(null);
     setEditCanalPct("");
+    setEditCanalBase("varejo");
   };
 
   const saveCanal = async (c: CanalParam) => {
@@ -249,6 +255,7 @@ function PrecosTablePage() {
     const { error } = await (supabase as any)
       .from("preco_canal_parametro")
       .update({
+        base: editCanalBase,
         percentual: pct,
         atualizado_em: new Date().toISOString(),
         atualizado_por_id: uid,
@@ -257,13 +264,13 @@ function PrecosTablePage() {
       .eq("slug", c.slug);
     setSavingCanal(false);
     if (error) {
-      toast.error(`Erro ao salvar percentual: ${error.message}`);
+      toast.error(`Erro ao salvar parâmetros do canal: ${error.message}`);
       return;
     }
-    toast.success(`${c.rotulo} atualizado para ${fmtPct(pct)}.`);
+    toast.success(`${c.rotulo} atualizado para ${fmtPct(pct)} sobre ${editCanalBase === "site" ? "o preço do site" : "o varejo"}.`);
     const { data: sync, error: syncError } = await supabase.functions.invoke("sincronizar-catalogo", { body: { modo: "canais" } });
     if (syncError || sync?.ok === false) {
-      toast.warning("Percentual salvo, mas o SNCF não foi avisado agora — atualiza na rodada diária.");
+      toast.warning("Parâmetros salvos, mas o SNCF não foi avisado agora — atualiza na rodada diária.");
     }
     cancelEditCanal();
     await loadCanais();
@@ -318,7 +325,7 @@ function PrecosTablePage() {
           baseAtacado * 0.85,
           baseAtacado * 0.80,
           baseAtacado * 0.75,
-          ...canais.map((c) => Number(r.preco_varejo) * (1 + Number(c.percentual) / 100)),
+          ...canais.map((c) => calcularPrecoCanal(r, c)),
         ];
         ws.addRow(row);
       });
@@ -425,41 +432,58 @@ function PrecosTablePage() {
                   <th
                     key={c.slug}
                     className="px-4 py-3 text-right"
-                    title={`Calculado sobre o Preço Varejo · alterado por ${c.atualizado_por_nome ?? "—"} em ${
+                    title={`Calculado sobre ${c.base === "site" ? "o Preço do site (usa o Varejo se não houver)" : "o Preço Varejo"} · alterado por ${c.atualizado_por_nome ?? "—"} em ${
                       c.atualizado_em ? new Date(c.atualizado_em).toLocaleString("pt-BR") : "—"
                     }`}
                   >
                     <div>{c.rotulo}</div>
+                    <div className="text-[10px] font-normal normal-case text-text-secondary/80">
+                      {c.base === "site" ? "Preço do site" : "Varejo"}
+                    </div>
                     {editCanalSlug === c.slug ? (
-                      <div className="mt-1 flex items-center justify-end gap-1 normal-case">
-                        <input
-                          type="number"
-                          step="0.01"
-                          autoFocus
-                          value={editCanalPct}
-                          onChange={(e) => setEditCanalPct(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") saveCanal(c);
-                            if (e.key === "Escape") cancelEditCanal();
-                          }}
-                          aria-label={`Percentual ${c.rotulo}`}
-                          className="w-16 rounded border border-border bg-background px-1 py-0.5 text-right text-xs"
-                        />
-                        <button
-                          onClick={() => saveCanal(c)}
-                          disabled={savingCanal}
-                          aria-label="Salvar percentual"
-                          className="rounded bg-emerald-500/15 p-1 text-emerald-500 hover:bg-emerald-500/25 disabled:opacity-50"
-                        >
-                          <Check className="h-3 w-3" />
-                        </button>
-                        <button
-                          onClick={cancelEditCanal}
-                          aria-label="Cancelar"
-                          className="rounded bg-surface p-1 text-text-secondary hover:bg-background"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
+                      <div className="mt-1 flex flex-col items-end gap-1 normal-case">
+                        <div className="flex items-center justify-end gap-1">
+                          <input
+                            type="number"
+                            step="0.01"
+                            autoFocus
+                            value={editCanalPct}
+                            onChange={(e) => setEditCanalPct(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") saveCanal(c);
+                              if (e.key === "Escape") cancelEditCanal();
+                            }}
+                            aria-label={`Percentual ${c.rotulo}`}
+                            className="w-16 rounded border border-border bg-background px-1 py-0.5 text-right text-xs"
+                          />
+                          <button
+                            onClick={() => saveCanal(c)}
+                            disabled={savingCanal}
+                            aria-label="Salvar parâmetros do canal"
+                            className="rounded bg-emerald-500/15 p-1 text-emerald-500 hover:bg-emerald-500/25 disabled:opacity-50"
+                          >
+                            <Check className="h-3 w-3" />
+                          </button>
+                          <button
+                            onClick={cancelEditCanal}
+                            aria-label="Cancelar"
+                            className="rounded bg-surface p-1 text-text-secondary hover:bg-background"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                        <label className="flex max-w-72 flex-col items-end gap-0.5 text-[10px] font-normal">
+                          Base de cálculo
+                          <select
+                            value={editCanalBase}
+                            onChange={(e) => setEditCanalBase(e.target.value as BasePrecoCanal)}
+                            aria-label={`Base de cálculo ${c.rotulo}`}
+                            className="max-w-72 rounded border border-border bg-background px-1 py-0.5 text-right text-xs text-text-primary"
+                          >
+                            <option value="varejo">Varejo</option>
+                            <option value="site">Preço do site; se o produto não tiver, usa o varejo</option>
+                          </select>
+                        </label>
                       </div>
                     ) : (
                       <button
@@ -541,7 +565,7 @@ function PrecosTablePage() {
                           const varejo = isEditing ? parseNum(editVarejo) || 0 : Number(r.preco_varejo);
                           return (
                             <td key={c.slug} className="px-4 py-3 text-right text-text-primary">
-                              {brl(varejo * (1 + Number(c.percentual) / 100))}
+                              {brl(calcularPrecoCanal({ ...r, preco_varejo: varejo }, c))}
                             </td>
                           );
                         })}

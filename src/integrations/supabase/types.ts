@@ -2547,6 +2547,8 @@ export type Database = {
         Row: {
           alterado_por_id: string | null
           alterado_por_nome: string | null
+          base_anterior: string | null
+          base_novo: string | null
           criado_em: string
           id: string
           percentual_anterior: number | null
@@ -2556,6 +2558,8 @@ export type Database = {
         Insert: {
           alterado_por_id?: string | null
           alterado_por_nome?: string | null
+          base_anterior?: string | null
+          base_novo?: string | null
           criado_em?: string
           id?: string
           percentual_anterior?: number | null
@@ -2565,6 +2569,8 @@ export type Database = {
         Update: {
           alterado_por_id?: string | null
           alterado_por_nome?: string | null
+          base_anterior?: string | null
+          base_novo?: string | null
           criado_em?: string
           id?: string
           percentual_anterior?: number | null

@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Preço por canal: base `site` permitida, cálculo com preço do site e fallback para varejo na tela/Excel, seletor por canal e espelho ao SNCF confirmado (`canais: 2`); 133 testes passaram e build OK.
+- [x] Preço por canal: ML Clássico/Premium conferidos com base `site`, 7%/12% e histórico `varejo → site` por Flavio; migração 0024 aplicada, sem publicar. Tela autenticada não conferida porque a sessão disponível caiu no catálogo em modo de visualização.
+
 - [x] Reformulação Sugestão: kits completos, profundidade até 2×, sorteio ponderado, travas e alternativas; contratos/carrinho preservados, 45 testes passaram.
 - [x] Reformulação Sugestão: painel concierge com Framer Motion, preferências móveis, cards editoriais e rodapé sem cortes em 360, 768 e 1440px.
 - [x] Reformulação Sugestão: primeiro fluxo com consultas reais confirmou aplicação/retomada e cálculo máximo 14,2ms em 927 produtos; versão final conferida com resposta pública capturada, 75% dos kits livres mudaram, travado preservado, troca/substituição e teclado conferidos, sem publicação.
