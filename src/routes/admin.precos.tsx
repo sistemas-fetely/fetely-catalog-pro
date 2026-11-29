@@ -261,6 +261,10 @@ function PrecosTablePage() {
       return;
     }
     toast.success(`${c.rotulo} atualizado para ${fmtPct(pct)}.`);
+    const { data: sync, error: syncError } = await supabase.functions.invoke("sincronizar-catalogo", { body: { modo: "canais" } });
+    if (syncError || sync?.ok === false) {
+      toast.warning("Percentual salvo, mas o SNCF não foi avisado agora — atualiza na rodada diária.");
+    }
     cancelEditCanal();
     await loadCanais();
   };

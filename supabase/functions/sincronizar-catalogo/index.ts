@@ -1,3 +1,4 @@
+// v8.4: nova função sincronizarCanais — envia a lista completa de preco_canal_parametro ao receber-precos ({canais:[...]}); modo `precos` envia canais antes das vigências (falha vira erro tipo "canais", sem abortar) e responde `canais`; novo modo {"modo":"canais"} só envia os canais, sem header como os demais modos de saída. Nenhum outro modo alterado.
 // v8.3: novo modo {"modo":"trocar_sku"} — SNCF avisa o SKU definitivo; produto achado por cod_cadastro; dry_run padrão. Nenhum outro modo alterado.
 // 🟢 FOP — sincronizar-catalogo v8.2
 // v8.2: modo `catalogo` passa a incluir meta_descricao, tamanho_ref, sub_colecao,
@@ -50,6 +51,28 @@ const jsonResponse = (status: number, body: unknown) =>
     status,
     headers: { "Content-Type": "application/json", ...CORS_HEADERS },
   });
+
+// ---------- v8.4: parâmetros de preço por canal para o SNCF ----------
+// Lista COMPLETA (sem filtro de ativo), um único POST. Fail-loud: não-ok vira erro com o corpo cru.
+// deno-lint-ignore no-explicit-any
+async function sincronizarCanais(supabase: any, sncfToken: string): Promise<number> {
+  const { data, error } = await supabase
+    .from("preco_canal_parametro")
+    .select("slug, rotulo, base, percentual, ordem, ativo, atualizado_em, atualizado_por_nome")
+    .order("slug");
+  if (error) throw new Error(`Leitura de preco_canal_parametro falhou: ${error.message}`);
+  const canais = data ?? [];
+  const resp = await fetch("https://vaxzorhqzvsnkutrlvfr.supabase.co/functions/v1/receber-precos", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${sncfToken}` },
+    body: JSON.stringify({ canais }),
+  });
+  if (!resp.ok) {
+    const cru = await resp.text().catch(() => "");
+    throw new Error(`SNCF respondeu ${resp.status} em canais: ${cru}`);
+  }
+  return canais.length;
+}
 
 // ---------- MODO precos: espelho da tabela de preço para o SNCF ----------
 // Só leitura no FOP, só envio para fora. Espelho é espelho: preço invertido,
@@ -178,6 +201,14 @@ async function sincronizarPrecos(supabase: any, sncfToken: string) {
     }
   };
 
+  // v8.4: canais antes das vigências; falha entra em erros sem abortar o resto.
+  let envCanais = 0;
+  try {
+    envCanais = await sincronizarCanais(supabase, sncfToken);
+  } catch (e) {
+    registrarErro("canais", 1, e instanceof Error ? e.message : String(e));
+  }
+
   // Bloco que falhar não aborta o resto: segue e acumula os erros.
   const LOTE_PRECOS = 500;
   for (let i = 0; i < vigencias.length; i += LOTE_PRECOS) {
@@ -208,6 +239,7 @@ async function sincronizarPrecos(supabase: any, sncfToken: string) {
     return jsonResponse(500, {
       ok: false,
       modo: "precos",
+      canais: envCanais,
       vigencias: 0,
       historico: 0,
       falhados,
@@ -220,6 +252,7 @@ async function sincronizarPrecos(supabase: any, sncfToken: string) {
   return jsonResponse(200, {
     ok: falhados === 0,
     modo: "precos",
+    canais: envCanais,
     vigencias: envVigencias,
     historico: envHistorico,
     falhados,
@@ -731,6 +764,14 @@ serve(async (req) => {
     const modo = (corpo as { modo?: string })?.modo;
     if (modo === "precos") {
       return await sincronizarPrecos(supabase, sncfToken);
+    }
+    if (modo === "canais") {
+      try {
+        const canais = await sincronizarCanais(supabase, sncfToken);
+        return jsonResponse(200, { ok: true, modo: "canais", canais });
+      } catch (e) {
+        return jsonResponse(502, { ok: false, modo: "canais", canais: 0, error: e instanceof Error ? e.message : String(e) });
+      }
     }
     if (modo === "fotos") {
       return await sincronizarFotos(supabase, sncfToken);
