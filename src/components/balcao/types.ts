@@ -58,10 +58,10 @@ export type PedidoDetalhe = {
     endereco_entrega: Record<string, unknown> | null;
     itens: { sku: string; descricao: string; quantidade: number; valor_unitario: number }[];
     observacao: string | null; pagamento: MeioPagamento | "sem_pagamento"; link_pagamento: string | null;
-    pagamento_confirmado_em: string | null; nf_numero: string | null; vendedor_nome: string | null; cancelado_em: string | null;
+    pagamento_confirmado_em: string | null; nf_numero: string | null; vendedor_nome: string | null; cancelado_em: string | null; criado_em?: string | null;
   };
   cliente: BalcaoCliente;
-  permissoes: { eh_dono: boolean; editar_itens: boolean; trocar_meio: boolean; editar_cliente: boolean; motivo_bloqueio: string | null };
+  permissoes: { eh_dono: boolean; cancelar?: boolean; editar_itens: boolean; trocar_meio: boolean; editar_cliente: boolean; motivo_bloqueio: string | null };
 };
 export const FORM_VAZIO = {
   nome: "", cpf: "", telefone: "", email: "", cep: "", logradouro: "", numero: "", complemento: "", bairro: "", cidade: "", uf: "",

@@ -162,3 +162,7 @@ export function pendenciaBasica(a: {
   if (a.pagamento === "bonificacao" && !a.bonificacaoOk) return { card: "pagamento", campo: "bonif-autorizado", mensagem: "Informe a autorização e o motivo da bonificação" };
   return null;
 }
+/** "Cancelar pedido" shows only when SNCF grants permissoes.cancelar on an open order. */
+export function podeCancelarB2c(d: { pedido: { pagamento_confirmado_em: string | null; cancelado_em: string | null }; permissoes: { cancelar?: boolean } } | null | undefined): boolean {
+  return !!d?.permissoes.cancelar && !d.pedido.pagamento_confirmado_em && !d.pedido.cancelado_em;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,10 +13,10 @@ import { permiteDeclararPagamentoB2c, rotuloPagamentoB2c, usaLinkPagamentoB2c, u
 import { LinkPagamento } from "./LinkPagamento";
 
 export function PedidoResultado({ criado, pagamento, clienteNome, clienteTelefone, clienteEmail, modo, cd, opcao, dataPrevistaOriginal, edicao, resultadoEdicao,
-  totalAnterior, gerandoLink, onGerarLink, onNovo, onAbrir, onFechar, erro }: {
+  totalAnterior, gerandoLink, onGerarLink, onNovo, onAbrir, onFechar, erro, acoes }: {
   criado: PedidoCriado; pagamento: MeioPagamento | null; clienteNome: string; clienteTelefone: string | null; clienteEmail?: string | null;
   modo: ModoEntrega; cd: string; opcao: OpcaoEntrega | null; dataPrevistaOriginal?: string | null; edicao: boolean; resultadoEdicao: Record<string, unknown> | null;
-  totalAnterior?: number; gerandoLink: boolean; onGerarLink: () => void; onNovo?: () => void; onAbrir: () => void; onFechar: () => void; erro?: string;
+  totalAnterior?: number; gerandoLink: boolean; onGerarLink: () => void; onNovo?: () => void; onAbrir: () => void; onFechar: () => void; erro?: string; acoes?: ReactNode;
 }) {
   const bonif = pagamento === "bonificacao";
   const maquininha = pagamento === "cartao_maquininha";
@@ -77,6 +77,7 @@ export function PedidoResultado({ criado, pagamento, clienteNome, clienteTelefon
       {erroPagamento && <p role="alert" className="text-sm text-destructive">{erroPagamento}</p>}
       {link && !vendido && (criado.link_erro || !criado.link_pagamento) && <div role="alert" className="space-y-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"><p>{criado.link_erro || "O SNCF não devolveu o link de pagamento."}</p><Button variant="outline" onClick={onGerarLink} disabled={gerandoLink}>{gerandoLink && <Loader2 className="animate-spin" />}Gerar link de novo</Button></div>}
       {qrLocal && !vendido && criado.link_erro && <p role="alert" className="text-sm text-destructive">{criado.link_erro}</p>}
+      {acoes}
       {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
       {!!criado.avisos?.length && <ul className="list-disc space-y-1 pl-5 text-sm text-warning">{criado.avisos.map((a, i) => <li key={i}>{a.aviso}</li>)}</ul>}
       <div className={`flex flex-wrap gap-2 ${imediato ? "flex-col sm:flex-row" : ""}`}><Button onClick={onNovo} variant={imediato ? "default" : "outline"} size={imediato ? "lg" : "default"} className={imediato ? "h-14 w-full text-base" : ""} disabled={declarando}>{imediato && <ShoppingBag />}{imediato ? "Próxima venda" : "Novo pedido"}</Button><Button onClick={onAbrir} variant={imediato ? "outline" : "default"} disabled={declarando}>Voltar ao pedido</Button><Button onClick={onFechar} variant="ghost" disabled={declarando}>Fechar</Button></div>

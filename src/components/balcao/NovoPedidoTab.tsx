@@ -14,7 +14,7 @@ import { useAuth } from "@/store/authStore";
 import { usePhotos } from "@/store/photoStore";
 import { balcao, salvarAlteracaoBalcao, type AlteracaoBalcao } from "@/hooks/useBalcao";
 import { fetchCEP, formatCPF as maskCpf, formatCEP as maskCep, digits as soDigitos } from "@/lib/documento";
-import { balcaoDosCds, brl, modoEntregaDe, clienteParaCriacaoBalcao, enderecoParaCotacao, entregaImediata, exigeEnderecoEntrega, juntarObservacao, normalizarNsu, pendenciaBasica, preencherClientePreservandoEndereco, prepararProximaVenda, selecionarModoEntrega, separarObservacao, somenteBalcao, type Pendencia } from "@/lib/balcaoPedido";
+import { balcaoDosCds, brl, modoEntregaDe, clienteParaCriacaoBalcao, enderecoParaCotacao, entregaImediata, exigeEnderecoEntrega, juntarObservacao, normalizarNsu, pendenciaBasica, preencherClientePreservandoEndereco, prepararProximaVenda, selecionarModoEntrega, separarObservacao, somenteBalcao, podeCancelarB2c, type Pendencia } from "@/lib/balcaoPedido";
 import { CD_PADRAO, FORM_VAZIO, type BalcaoCliente, type BalcaoProduto, type Beneficio, type CdInfo, type ClienteForm, type Cotacao, type CotacaoTransportadora, type Item, type MeioPagamento, type ModoEntrega, type PedidoCriado, type PedidoDetalhe } from "./types";
 import { ClienteCard } from "./ClienteCard";
 import { ItensCard } from "./ItensCard";
@@ -22,6 +22,9 @@ import { EntregaCard } from "./EntregaCard";
 import { PagamentoCard } from "./PagamentoCard";
 import { ResumoPedido } from "./ResumoPedido";
 import { PedidoResultado } from "./PedidoResultado";
+import { CancelarPedidoB2c, PedidoB2cAcoes } from "./PedidoB2cAcoes";
+import { entregaLabel } from "./EntregaCard";
+import { modalidadeB2c, type DadosPedidoB2c } from "@/lib/pedidoB2cPdf";
 import { resolverItensDoCarrinho, type ItemInicialB2c } from "@/lib/balcaoCarrinho";
 import { exigirUrlPagamentoB2c, PAGAMENTO_PADRAO_B2C, pagamentoParaCriacaoB2c, rotuloPagamentoB2c, usaLinkPagamentoB2c, type LinkPagamentoB2c } from "@/lib/balcaoPagamento";
 import { LinkPagamento } from "./LinkPagamento";
@@ -33,6 +36,7 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
   itensIniciais?: ItemInicialB2c[]; onItensIniciaisConsumidos?: () => void;
 } = {}) {
   const userId = useAuth(s => s.user?.id);
+  const meuNome = useAuth(s => s.profile?.nome_completo ?? s.user?.email ?? null);
   const [erros, setErros] = useState<Record<string, string>>({});
   const registrarErro = useCallback((area: string, erro: unknown, fallback: string) => {
     const mensagem = erro instanceof Error ? erro.message : fallback;
@@ -659,11 +663,28 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
   const pagamentoRefeito = detalhe && (meioMudou || Math.abs(total - detalhe.pedido.valor_liquido) > 0.005) ?
     `Pagamento será refeito: ${brl(detalhe.pedido.valor_liquido)} → ${brl(total)} · ${rotuloPagamentoB2c(pagamento)}` : undefined;
   const submit = () => { if (pendencia) { focarPendencia(); return; } void (detalhe ? salvarEdicao() : criarPedido()); };
+  const clientePdf = { nome: clienteSel?.nome ?? form.nome, cpf: form.cpf || clienteSel?.cpf || null, telefone: form.telefone || clienteSel?.telefone || null, email: form.email || clienteSel?.email || null };
+  const dadosResultado: DadosPedidoB2c | null = criado ? {
+    numero: criado.id_externo, data: new Date().toISOString(), vendedor: detalhe?.pedido.vendedor_nome ?? meuNome, cliente: clientePdf,
+    itens: itens.map(i => ({ codigo: i.sku, descricao: i.nome, quantidade: i.quantidade, unitario: i.preco_varejo })),
+    subtotal: opcaoSel?.valor_itens ?? subtotalLocal, desconto: opcaoSel?.desconto_pedido ?? 0, frete: opcaoSel?.frete_cobrado ?? 0,
+    modalidade: entregaLabel(modoSel, cdRotulo), dataPrevista: opcaoSel?.data_prevista ?? (entregaMudou ? null : typeof freteOriginal.data_prevista === "string" ? freteOriginal.data_prevista : null),
+    total: criado.valor_total, pagamento: rotuloPagamentoB2c(pagamento), pago: false, bonificado: pagamento === "bonificacao", link: criado.link_pagamento,
+  } : null;
+  const dadosDetalhe: DadosPedidoB2c | null = detalhe ? {
+    numero: detalhe.pedido.id_externo, data: detalhe.pedido.criado_em ?? new Date().toISOString(), vendedor: detalhe.pedido.vendedor_nome,
+    cliente: { nome: detalhe.cliente.nome, cpf: detalhe.cliente.cpf, telefone: detalhe.cliente.telefone, email: detalhe.cliente.email },
+    itens: detalhe.pedido.itens.map(i => ({ codigo: i.sku, descricao: i.descricao, quantidade: i.quantidade, unitario: i.valor_unitario })),
+    subtotal: detalhe.pedido.valor_bruto, desconto: Math.max(0, detalhe.pedido.valor_bruto + detalhe.pedido.valor_frete - detalhe.pedido.valor_liquido), frete: detalhe.pedido.valor_frete,
+    modalidade: modalidadeB2c(detalhe.pedido.modal ?? detalhe.pedido.frete_tipo), dataPrevista: typeof freteOriginal.data_prevista === "string" ? freteOriginal.data_prevista : null,
+    total: detalhe.pedido.valor_liquido, pagamento: rotuloPagamentoB2c(detalhe.pedido.pagamento), pago: !!detalhe.pedido.pagamento_confirmado_em,
+    bonificado: detalhe.pedido.pagamento === "sem_pagamento", cancelado: !!detalhe.pedido.cancelado_em, link: detalhe.pedido.link_pagamento,
+  } : null;
   if (criado) return <PedidoResultado criado={criado} pagamento={pagamento} clienteNome={clienteSel?.nome ?? form.nome}
     clienteTelefone={clienteSel?.telefone ?? form.telefone} clienteEmail={form.email} modo={modoSel} cd={cdRotulo} opcao={opcaoSel} dataPrevistaOriginal={entregaMudou ? null : typeof freteOriginal.data_prevista === "string" ? freteOriginal.data_prevista : null} edicao={!!detalhe}
     resultadoEdicao={resultadoEdicao} totalAnterior={detalhe?.pedido.valor_liquido} gerandoLink={gerandoLink}
     onGerarLink={() => void gerarNovoLink()} onNovo={detalhe ? onVoltar : limparTudo}
-    onAbrir={() => detalhe ? onVoltar?.() : onAbrirPedido?.(criado.pedido_id)} onFechar={onFechar ?? onVoltar ?? limparTudo} erro={erros.salvar} />;
+    onAbrir={() => detalhe ? onVoltar?.() : onAbrirPedido?.(criado.pedido_id)} onFechar={onFechar ?? onVoltar ?? limparTudo} erro={erros.salvar} acoes={dadosResultado && <PedidoB2cAcoes dados={dadosResultado} />} />;
   return <div data-balcao-evento={modoBalcao ? "true" : undefined} className="space-y-4 pb-32 lg:pb-0">
     {detalhe && <div className="space-y-2"><Button variant="outline" onClick={onVoltar}>Voltar para meus pedidos</Button>
       <h2 className="text-lg font-medium">{detalhe.pedido.id_externo}</h2>
@@ -672,6 +693,8 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
         <p className="text-xs text-muted-foreground">Pedido de {detalhe.pedido.vendedor_nome} — você pode editar até o pagamento</p>}
       {!detalhe.pedido.pagamento_confirmado_em && !detalhe.pedido.cancelado_em && usaLinkPagamentoB2c(detalhe.pedido.pagamento) && detalhe.pedido.link_pagamento &&
         <LinkPagamento url={detalhe.pedido.link_pagamento} nome={detalhe.cliente.nome} telefone={detalhe.cliente.telefone} email={detalhe.cliente.email} pedido={detalhe.pedido.id_externo} total={detalhe.pedido.valor_liquido} />}
+      <div className="flex flex-wrap items-center gap-2">{dadosDetalhe && <PedidoB2cAcoes dados={dadosDetalhe} />}
+        {podeCancelarB2c(detalhe) && userId && <CancelarPedidoB2c userId={userId} pedidoId={detalhe.pedido.id} numero={detalhe.pedido.id_externo} onCancelado={() => onVoltar?.()} />}</div>
       {(detalhe.permissoes.motivo_bloqueio || !podeEditar) && <p role="status" className="rounded-md border p-3 text-sm">{detalhe.permissoes.motivo_bloqueio ?? "Pedido disponível somente para leitura"}</p>}
     </div>}
     {erros.salvar && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">{erros.salvar}</p>}
