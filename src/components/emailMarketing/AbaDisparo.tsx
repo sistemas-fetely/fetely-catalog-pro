@@ -55,7 +55,7 @@ export function AbaDisparo({ campanha, dests }: { campanha: Campanha; dests: Des
     const filtro = { ...(lista ? { lista } : {}), ...(grupos.length ? { grupos } : {}) };
     try {
       for (;;) {
-        const r = await enviar({ data: { campanha_id: campanha.id, modo: "lote", filtro, limite: 50 } });
+        const r = await enviar({ data: { campanha_id: campanha.id, modo: "lote", filtro, limite: 25 } });
         setProg((p) => ({ ...p, enviados: p.enviados + r.enviados, falhas: p.falhas + r.falhas, suprimidos: p.suprimidos + r.suprimidos }));
         void qc.invalidateQueries({ queryKey: ["email-destinatarios", campanha.id] });
         if (!r.restantes) { toast.success("Disparo concluído"); break; }

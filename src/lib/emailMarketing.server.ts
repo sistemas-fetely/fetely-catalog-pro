@@ -60,6 +60,10 @@ export async function executarEnvio(userId: string, data: Input) {
     if (filtro.grupos?.length) q = q.in("grupo", filtro.grupos);
     return q;
   };
+  // Libera reservas presas (>10 min sem resend_id) de chamadas interrompidas; a Idempotency-Key evita duplicidade.
+  await db.from("email_destinatarios").update({ status: "pendente", reservado_em: null })
+    .eq("campanha_id", c.id).eq("status", "enviando").is("resend_id", null)
+    .or(`reservado_em.is.null,reservado_em.lt.${new Date(Date.now() - 10 * 60_000).toISOString()}`);
   const { data: dests, error: de } = await aplicar(
     db.from("email_destinatarios").select("id,email,nome,token").eq("campanha_id", c.id).eq("status", "pendente"),
   ).order("created_at").limit(data.limite ?? 100);
@@ -82,7 +86,7 @@ export async function executarEnvio(userId: string, data: Input) {
       continue;
     }
     // Reserva atômica pendente → enviando: só uma chamada envia para esta pessoa.
-    const { data: lock } = await db.from("email_destinatarios").update({ status: "enviando" }).eq("id", d.id).eq("status", "pendente").select("id");
+    const { data: lock } = await db.from("email_destinatarios").update({ status: "enviando", reservado_em: new Date().toISOString() }).eq("id", d.id).eq("status", "pendente").select("id");
     if (!lock?.length) continue;
     const t0 = Date.now();
     try {

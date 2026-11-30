@@ -1197,6 +1197,36 @@ export type Database = {
           },
         ]
       }
+      email_assets: {
+        Row: {
+          created_at: string
+          criado_por: string | null
+          dados_base64: string
+          id: string
+          mime: string
+          nome: string
+          tamanho: number
+        }
+        Insert: {
+          created_at?: string
+          criado_por?: string | null
+          dados_base64: string
+          id?: string
+          mime: string
+          nome: string
+          tamanho: number
+        }
+        Update: {
+          created_at?: string
+          criado_por?: string | null
+          dados_base64?: string
+          id?: string
+          mime?: string
+          nome?: string
+          tamanho?: number
+        }
+        Relationships: []
+      }
       email_campanhas: {
         Row: {
           assunto: string
@@ -1294,6 +1324,7 @@ export type Database = {
           primeira_abertura_em: string | null
           primeiro_clique_em: string | null
           resend_id: string | null
+          reservado_em: string | null
           segmento: string | null
           status: string
           token: string
@@ -1319,6 +1350,7 @@ export type Database = {
           primeira_abertura_em?: string | null
           primeiro_clique_em?: string | null
           resend_id?: string | null
+          reservado_em?: string | null
           segmento?: string | null
           status?: string
           token?: string
@@ -1344,6 +1376,7 @@ export type Database = {
           primeira_abertura_em?: string | null
           primeiro_clique_em?: string | null
           resend_id?: string | null
+          reservado_em?: string | null
           segmento?: string | null
           status?: string
           token?: string

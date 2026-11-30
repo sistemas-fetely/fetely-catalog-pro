@@ -197,6 +197,13 @@
       "when": 1796068500259,
       "tag": "0027_lock_backup_and_email_assets_read",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796068917039,
+      "tag": "0028_email_assets_and_reserva",
+      "breakpoints": true
     }
   ]
 }

@@ -74,6 +74,7 @@ import { Route as ApiPublicEmailTrackRouteImport } from './routes/api/public/ema
 import { Route as ApiPublicImgRouteImport } from './routes/api/public/img'
 import { Route as ApiPublicResendWebhookRouteImport } from './routes/api/public/resend-webhook'
 import { Route as CatalogCategoriaCategoriaRouteImport } from './routes/catalog.categoria.$categoria'
+import { Route as ApiPublicEmailAssetIdRouteImport } from './routes/api/public/email-asset.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -406,6 +407,11 @@ const CatalogCategoriaCategoriaRoute =
     path: '/catalog/categoria/$categoria',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicEmailAssetIdRoute = ApiPublicEmailAssetIdRouteImport.update({
+  id: '/api/public/email-asset/$id',
+  path: '/api/public/email-asset/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -473,6 +479,7 @@ export interface FileRoutesByFullPath {
   '/api/public/img': typeof ApiPublicImgRoute
   '/api/public/resend-webhook': typeof ApiPublicResendWebhookRoute
   '/catalog/categoria/$categoria': typeof CatalogCategoriaCategoriaRoute
+  '/api/public/email-asset/$id': typeof ApiPublicEmailAssetIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -539,6 +546,7 @@ export interface FileRoutesByTo {
   '/api/public/img': typeof ApiPublicImgRoute
   '/api/public/resend-webhook': typeof ApiPublicResendWebhookRoute
   '/catalog/categoria/$categoria': typeof CatalogCategoriaCategoriaRoute
+  '/api/public/email-asset/$id': typeof ApiPublicEmailAssetIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -607,6 +615,7 @@ export interface FileRoutesById {
   '/api/public/img': typeof ApiPublicImgRoute
   '/api/public/resend-webhook': typeof ApiPublicResendWebhookRoute
   '/catalog/categoria/$categoria': typeof CatalogCategoriaCategoriaRoute
+  '/api/public/email-asset/$id': typeof ApiPublicEmailAssetIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -676,6 +685,7 @@ export interface FileRouteTypes {
     | '/api/public/img'
     | '/api/public/resend-webhook'
     | '/catalog/categoria/$categoria'
+    | '/api/public/email-asset/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -742,6 +752,7 @@ export interface FileRouteTypes {
     | '/api/public/img'
     | '/api/public/resend-webhook'
     | '/catalog/categoria/$categoria'
+    | '/api/public/email-asset/$id'
   id:
     | '__root__'
     | '/'
@@ -809,6 +820,7 @@ export interface FileRouteTypes {
     | '/api/public/img'
     | '/api/public/resend-webhook'
     | '/catalog/categoria/$categoria'
+    | '/api/public/email-asset/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -870,6 +882,7 @@ export interface RootRouteChildren {
   ApiPublicImgRoute: typeof ApiPublicImgRoute
   ApiPublicResendWebhookRoute: typeof ApiPublicResendWebhookRoute
   CatalogCategoriaCategoriaRoute: typeof CatalogCategoriaCategoriaRoute
+  ApiPublicEmailAssetIdRoute: typeof ApiPublicEmailAssetIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1329,6 +1342,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CatalogCategoriaCategoriaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/email-asset/$id': {
+      id: '/api/public/email-asset/$id'
+      path: '/api/public/email-asset/$id'
+      fullPath: '/api/public/email-asset/$id'
+      preLoaderRoute: typeof ApiPublicEmailAssetIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1433,6 +1453,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicImgRoute: ApiPublicImgRoute,
   ApiPublicResendWebhookRoute: ApiPublicResendWebhookRoute,
   CatalogCategoriaCategoriaRoute: CatalogCategoriaCategoriaRoute,
+  ApiPublicEmailAssetIdRoute: ApiPublicEmailAssetIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

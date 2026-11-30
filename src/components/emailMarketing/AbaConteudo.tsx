@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { Copy, Loader2, Save, Upload } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Copy, ImageIcon, Loader2, Save, Stamp, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,18 @@ import { bloqueioCampanha } from "@/lib/emailMarketing";
 import type { Campanha } from "./data";
 
 const CAMPOS = ["nome", "assunto", "preheader", "remetente_nome", "remetente_email", "reply_to", "link_destino", "html"] as const;
+const TIPOS: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp" };
+const LIMITE = 600 * 1024;
+const BASE = "https://fetely-catalog-pro.lovable.app/api/public/email-asset/";
+const assetUrl = (id: string, mime: string) => `${BASE}${id}.${TIPOS[mime] ?? "jpg"}`;
+function paraBase64(file: File): Promise<string> {
+  return new Promise((ok, erro) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(",")[1] ?? "");
+    r.onerror = () => erro(new Error("Não foi possível ler o arquivo."));
+    r.readAsDataURL(file);
+  });
+}
 type Form = Record<(typeof CAMPOS)[number], string>;
 
 export function AbaConteudo({ campanha }: { campanha: Campanha }) {
@@ -20,7 +32,14 @@ export function AbaConteudo({ campanha }: { campanha: Campanha }) {
   const [salvando, setSalvando] = useState(false);
   const [preview, setPreview] = useState(campanha.html);
   const [enviando, setEnviando] = useState(false);
-  const [imagens, setImagens] = useState<string[]>([]);
+  const { data: imagens = [] } = useQuery({
+    queryKey: ["email-assets"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("email_assets").select("id,nome,mime,tamanho,created_at").order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
   const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => setF(inicial()), [campanha.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = setTimeout(() => setPreview(f.html), 400); return () => clearTimeout(t); }, [f.html]);
@@ -45,12 +64,13 @@ export function AbaConteudo({ campanha }: { campanha: Campanha }) {
     if (!files?.length) return;
     setEnviando(true);
     try {
+      const { data: u } = await supabase.auth.getUser();
       for (const file of Array.from(files)) {
-        const nome = `${campanha.id}/${Date.now()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
-        const { error } = await supabase.storage.from("email-assets").upload(nome, file, { contentType: file.type, upsert: false });
+        if (!TIPOS[file.type]) throw new Error(`${file.name}: use JPG, PNG, GIF ou WebP.`);
+        if (file.size > LIMITE) throw new Error(`${file.name} tem ${Math.round(file.size / 1024)} KB; o limite é 600 KB.`);
+        const dados_base64 = await paraBase64(file);
+        const { error } = await supabase.from("email_assets").insert({ nome: file.name, mime: file.type, tamanho: file.size, dados_base64, criado_por: u.user?.id ?? null });
         if (error) throw error;
-        const url = supabase.storage.from("email-assets").getPublicUrl(nome).data.publicUrl;
-        setImagens((p) => [url, ...p]);
       }
       toast.success("Imagem enviada");
     } catch (e) {
@@ -58,7 +78,25 @@ export function AbaConteudo({ campanha }: { campanha: Campanha }) {
     } finally {
       setEnviando(false);
       if (fileRef.current) fileRef.current.value = "";
+      await qc.invalidateQueries({ queryKey: ["email-assets"] });
     }
+  }
+
+  async function excluir(id: string) {
+    const { error } = await supabase.from("email_assets").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success("Imagem excluída");
+    await qc.invalidateQueries({ queryKey: ["email-assets"] });
+  }
+
+  async function usarComo(marcador: "{{HERO}}" | "{{LOGO}}", url: string) {
+    if (!f.html.includes(marcador)) return toast.error(`O HTML não tem ${marcador}.`);
+    const html = f.html.split(marcador).join(url);
+    const { error } = await supabase.from("email_campanhas").update({ html, updated_at: new Date().toISOString() }).eq("id", campanha.id);
+    if (error) return toast.error(error.message);
+    setF((p) => ({ ...p, html }));
+    toast.success(marcador === "{{HERO}}" ? "Foto principal aplicada e salva" : "Logo aplicado e salvo");
+    await qc.invalidateQueries({ queryKey: ["email-campanha", campanha.id] });
   }
 
   // Preview com o preheader escondido e sem scripts (iframe sandbox).
@@ -82,17 +120,28 @@ export function AbaConteudo({ campanha }: { campanha: Campanha }) {
           <Button variant="outline" size="sm" disabled={enviando} onClick={() => fileRef.current?.click()}>
             {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Enviar imagem
           </Button>
-          <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => upload(e.target.files)} />
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple className="hidden" onChange={(e) => upload(e.target.files)} />
         </div>
         {imagens.length > 0 && (
           <ul className="space-y-2">
-            {imagens.map((u) => (
-              <li key={u} className="grid grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-3">
-                <img src={u} alt="" className="h-12 w-12 rounded object-cover border border-border" />
-                <code className="text-xs truncate min-w-0">{u}</code>
-                <Button size="sm" variant="ghost" aria-label="Copiar URL" onClick={() => { void navigator.clipboard.writeText(u); toast.success("URL copiada"); }}><Copy className="h-4 w-4" /> Copiar URL</Button>
-              </li>
-            ))}
+            {imagens.map((img) => {
+              const u = assetUrl(img.id, img.mime);
+              return (
+                <li key={img.id} className="grid grid-cols-[48px_minmax(0,1fr)] sm:grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-3">
+                  <img src={`/api/public/email-asset/${img.id}`} alt={img.nome} loading="lazy" className="h-12 w-12 rounded object-cover border border-border" />
+                  <div className="min-w-0">
+                    <div className="text-sm truncate">{img.nome} <span className="text-xs text-text-secondary">· {Math.round(img.tamanho / 1024)} KB</span></div>
+                    <code className="text-xs truncate block">{u}</code>
+                  </div>
+                  <div className="col-span-2 sm:col-span-1 flex flex-wrap gap-1">
+                    <Button size="sm" variant="ghost" onClick={() => { void navigator.clipboard.writeText(u); toast.success("URL copiada"); }}><Copy className="h-4 w-4" /> Copiar URL</Button>
+                    <Button size="sm" variant="ghost" onClick={() => usarComo("{{HERO}}", u)}><ImageIcon className="h-4 w-4" /> Usar como foto principal</Button>
+                    <Button size="sm" variant="ghost" onClick={() => usarComo("{{LOGO}}", u)}><Stamp className="h-4 w-4" /> Usar como logo</Button>
+                    <Button size="sm" variant="ghost" aria-label="Excluir imagem" className="text-destructive" onClick={() => excluir(img.id)}><Trash2 className="h-4 w-4" /></Button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
