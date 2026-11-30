@@ -1,0 +1,1 @@
+- E-mail Marketing: send via admin-checked server fn (pendente→enviando lock + Idempotency-Key); tracking/webhook under /api/public; email_descadastros suppresses globally. Why: no new edge functions here; never email twice or after opt-out.
