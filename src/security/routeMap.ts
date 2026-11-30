@@ -20,6 +20,7 @@ const ROTAS: RotaProtegida[] = [
   { prefix: "/admin/catalogos", telaId: "cfg_produtos" },
   { prefix: "/admin/cartilhas", telaId: "cfg_cartilhas" },
   { prefix: "/admin/leads", telaId: "cfg_leads" },
+  { prefix: "/admin/email-marketing", telaId: "cfg_leads_campanhas" },
   { prefix: "/admin/precos", telaId: "cfg_produtos" },
   { prefix: "/admin/users", telaId: "cfg_vendedores" },
   { prefix: "/admin/sincronizacao-sncf", telaId: "cfg_produtos" },

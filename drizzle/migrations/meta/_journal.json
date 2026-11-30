@@ -183,6 +183,13 @@
       "when": 1795987580295,
       "tag": "0025_preco_site_historico",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796065786313,
+      "tag": "0026_email_marketing",
+      "breakpoints": true
     }
   ]
 }

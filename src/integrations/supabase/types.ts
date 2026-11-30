@@ -1197,6 +1197,211 @@ export type Database = {
           },
         ]
       }
+      email_campanhas: {
+        Row: {
+          assunto: string
+          created_at: string
+          criado_por: string | null
+          html: string
+          id: string
+          link_destino: string | null
+          nome: string
+          preheader: string | null
+          remetente_email: string
+          remetente_nome: string
+          reply_to: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          assunto?: string
+          created_at?: string
+          criado_por?: string | null
+          html?: string
+          id?: string
+          link_destino?: string | null
+          nome: string
+          preheader?: string | null
+          remetente_email?: string
+          remetente_nome?: string
+          reply_to?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          assunto?: string
+          created_at?: string
+          criado_por?: string | null
+          html?: string
+          id?: string
+          link_destino?: string | null
+          nome?: string
+          preheader?: string | null
+          remetente_email?: string
+          remetente_nome?: string
+          reply_to?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      email_descadastros: {
+        Row: {
+          campanha_id: string | null
+          created_at: string
+          email: string
+          motivo: string
+        }
+        Insert: {
+          campanha_id?: string | null
+          created_at?: string
+          email: string
+          motivo: string
+        }
+        Update: {
+          campanha_id?: string | null
+          created_at?: string
+          email?: string
+          motivo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_descadastros_campanha_id_fkey"
+            columns: ["campanha_id"]
+            isOneToOne: false
+            referencedRelation: "email_campanhas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_destinatarios: {
+        Row: {
+          aberturas: number
+          bounce_em: string | null
+          campanha_id: string
+          cidade: string | null
+          cliques: number
+          created_at: string
+          descadastro_em: string | null
+          email: string
+          entregue_em: string | null
+          enviado_em: string | null
+          erro: string | null
+          grupo: string | null
+          id: string
+          lista: string | null
+          nome: string | null
+          primeira_abertura_em: string | null
+          primeiro_clique_em: string | null
+          resend_id: string | null
+          segmento: string | null
+          status: string
+          token: string
+          uf: string | null
+          ultima_abertura_em: string | null
+        }
+        Insert: {
+          aberturas?: number
+          bounce_em?: string | null
+          campanha_id: string
+          cidade?: string | null
+          cliques?: number
+          created_at?: string
+          descadastro_em?: string | null
+          email: string
+          entregue_em?: string | null
+          enviado_em?: string | null
+          erro?: string | null
+          grupo?: string | null
+          id?: string
+          lista?: string | null
+          nome?: string | null
+          primeira_abertura_em?: string | null
+          primeiro_clique_em?: string | null
+          resend_id?: string | null
+          segmento?: string | null
+          status?: string
+          token?: string
+          uf?: string | null
+          ultima_abertura_em?: string | null
+        }
+        Update: {
+          aberturas?: number
+          bounce_em?: string | null
+          campanha_id?: string
+          cidade?: string | null
+          cliques?: number
+          created_at?: string
+          descadastro_em?: string | null
+          email?: string
+          entregue_em?: string | null
+          enviado_em?: string | null
+          erro?: string | null
+          grupo?: string | null
+          id?: string
+          lista?: string | null
+          nome?: string | null
+          primeira_abertura_em?: string | null
+          primeiro_clique_em?: string | null
+          resend_id?: string | null
+          segmento?: string | null
+          status?: string
+          token?: string
+          uf?: string | null
+          ultima_abertura_em?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_destinatarios_campanha_id_fkey"
+            columns: ["campanha_id"]
+            isOneToOne: false
+            referencedRelation: "email_campanhas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_eventos: {
+        Row: {
+          campanha_id: string | null
+          created_at: string
+          destinatario_id: string | null
+          detalhe: Json | null
+          id: string
+          tipo: string
+        }
+        Insert: {
+          campanha_id?: string | null
+          created_at?: string
+          destinatario_id?: string | null
+          detalhe?: Json | null
+          id?: string
+          tipo: string
+        }
+        Update: {
+          campanha_id?: string | null
+          created_at?: string
+          destinatario_id?: string | null
+          detalhe?: Json | null
+          id?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_eventos_campanha_id_fkey"
+            columns: ["campanha_id"]
+            isOneToOne: false
+            referencedRelation: "email_campanhas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_eventos_destinatario_id_fkey"
+            columns: ["destinatario_id"]
+            isOneToOne: false
+            referencedRelation: "email_destinatarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       evento_catalogo: {
         Row: {
           campos_preenchidos: Json | null

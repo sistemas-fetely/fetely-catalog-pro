@@ -46,6 +46,7 @@ import { Route as AdminAcademiaRouteImport } from './routes/admin.academia'
 import { Route as AdminAccessLogsRouteImport } from './routes/admin.access-logs'
 import { Route as AdminCartilhasRouteImport } from './routes/admin.cartilhas'
 import { Route as AdminCatalogosRouteImport } from './routes/admin.catalogos'
+import { Route as AdminEmailMarketingRouteImport } from './routes/admin.email-marketing'
 import { Route as AdminGateAbRouteImport } from './routes/admin.gate-ab'
 import { Route as AdminLeadsRouteImport } from './routes/admin.leads'
 import { Route as AdminPermissoesRouteImport } from './routes/admin.permissoes'
@@ -69,7 +70,9 @@ import { Route as ApiPublicCatalogoDimensaoCadastrarRouteImport } from './routes
 import { Route as ApiPublicCatalogoDimensaoCriarRouteImport } from './routes/api/public/catalogo-dimensao-criar'
 import { Route as ApiPublicCatalogoFileRouteImport } from './routes/api/public/catalogo-file'
 import { Route as ApiPublicCatalogoPlanilhaAplicarRouteImport } from './routes/api/public/catalogo-planilha-aplicar'
+import { Route as ApiPublicEmailTrackRouteImport } from './routes/api/public/email-track'
 import { Route as ApiPublicImgRouteImport } from './routes/api/public/img'
+import { Route as ApiPublicResendWebhookRouteImport } from './routes/api/public/resend-webhook'
 import { Route as CatalogCategoriaCategoriaRouteImport } from './routes/catalog.categoria.$categoria'
 
 const IndexRoute = IndexRouteImport.update({
@@ -257,6 +260,11 @@ const AdminCatalogosRoute = AdminCatalogosRouteImport.update({
   path: '/admin/catalogos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminEmailMarketingRoute = AdminEmailMarketingRouteImport.update({
+  id: '/admin/email-marketing',
+  path: '/admin/email-marketing',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminGateAbRoute = AdminGateAbRouteImport.update({
   id: '/admin/gate-ab',
   path: '/admin/gate-ab',
@@ -377,9 +385,19 @@ const ApiPublicCatalogoPlanilhaAplicarRoute =
     path: '/api/public/catalogo-planilha-aplicar',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicEmailTrackRoute = ApiPublicEmailTrackRouteImport.update({
+  id: '/api/public/email-track',
+  path: '/api/public/email-track',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicImgRoute = ApiPublicImgRouteImport.update({
   id: '/api/public/img',
   path: '/api/public/img',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicResendWebhookRoute = ApiPublicResendWebhookRouteImport.update({
+  id: '/api/public/resend-webhook',
+  path: '/api/public/resend-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CatalogCategoriaCategoriaRoute =
@@ -426,6 +444,7 @@ export interface FileRoutesByFullPath {
   '/admin/access-logs': typeof AdminAccessLogsRoute
   '/admin/cartilhas': typeof AdminCartilhasRoute
   '/admin/catalogos': typeof AdminCatalogosRoute
+  '/admin/email-marketing': typeof AdminEmailMarketingRoute
   '/admin/gate-ab': typeof AdminGateAbRoute
   '/admin/leads': typeof AdminLeadsRoute
   '/admin/permissoes': typeof AdminPermissoesRoute
@@ -450,7 +469,9 @@ export interface FileRoutesByFullPath {
   '/api/public/catalogo-dimensao-criar': typeof ApiPublicCatalogoDimensaoCriarRoute
   '/api/public/catalogo-file': typeof ApiPublicCatalogoFileRoute
   '/api/public/catalogo-planilha-aplicar': typeof ApiPublicCatalogoPlanilhaAplicarRoute
+  '/api/public/email-track': typeof ApiPublicEmailTrackRoute
   '/api/public/img': typeof ApiPublicImgRoute
+  '/api/public/resend-webhook': typeof ApiPublicResendWebhookRoute
   '/catalog/categoria/$categoria': typeof CatalogCategoriaCategoriaRoute
 }
 export interface FileRoutesByTo {
@@ -489,6 +510,7 @@ export interface FileRoutesByTo {
   '/admin/access-logs': typeof AdminAccessLogsRoute
   '/admin/cartilhas': typeof AdminCartilhasRoute
   '/admin/catalogos': typeof AdminCatalogosRoute
+  '/admin/email-marketing': typeof AdminEmailMarketingRoute
   '/admin/gate-ab': typeof AdminGateAbRoute
   '/admin/leads': typeof AdminLeadsRoute
   '/admin/permissoes': typeof AdminPermissoesRoute
@@ -513,7 +535,9 @@ export interface FileRoutesByTo {
   '/api/public/catalogo-dimensao-criar': typeof ApiPublicCatalogoDimensaoCriarRoute
   '/api/public/catalogo-file': typeof ApiPublicCatalogoFileRoute
   '/api/public/catalogo-planilha-aplicar': typeof ApiPublicCatalogoPlanilhaAplicarRoute
+  '/api/public/email-track': typeof ApiPublicEmailTrackRoute
   '/api/public/img': typeof ApiPublicImgRoute
+  '/api/public/resend-webhook': typeof ApiPublicResendWebhookRoute
   '/catalog/categoria/$categoria': typeof CatalogCategoriaCategoriaRoute
 }
 export interface FileRoutesById {
@@ -554,6 +578,7 @@ export interface FileRoutesById {
   '/admin/access-logs': typeof AdminAccessLogsRoute
   '/admin/cartilhas': typeof AdminCartilhasRoute
   '/admin/catalogos': typeof AdminCatalogosRoute
+  '/admin/email-marketing': typeof AdminEmailMarketingRoute
   '/admin/gate-ab': typeof AdminGateAbRoute
   '/admin/leads': typeof AdminLeadsRoute
   '/admin/permissoes': typeof AdminPermissoesRoute
@@ -578,7 +603,9 @@ export interface FileRoutesById {
   '/api/public/catalogo-dimensao-criar': typeof ApiPublicCatalogoDimensaoCriarRoute
   '/api/public/catalogo-file': typeof ApiPublicCatalogoFileRoute
   '/api/public/catalogo-planilha-aplicar': typeof ApiPublicCatalogoPlanilhaAplicarRoute
+  '/api/public/email-track': typeof ApiPublicEmailTrackRoute
   '/api/public/img': typeof ApiPublicImgRoute
+  '/api/public/resend-webhook': typeof ApiPublicResendWebhookRoute
   '/catalog/categoria/$categoria': typeof CatalogCategoriaCategoriaRoute
 }
 export interface FileRouteTypes {
@@ -620,6 +647,7 @@ export interface FileRouteTypes {
     | '/admin/access-logs'
     | '/admin/cartilhas'
     | '/admin/catalogos'
+    | '/admin/email-marketing'
     | '/admin/gate-ab'
     | '/admin/leads'
     | '/admin/permissoes'
@@ -644,7 +672,9 @@ export interface FileRouteTypes {
     | '/api/public/catalogo-dimensao-criar'
     | '/api/public/catalogo-file'
     | '/api/public/catalogo-planilha-aplicar'
+    | '/api/public/email-track'
     | '/api/public/img'
+    | '/api/public/resend-webhook'
     | '/catalog/categoria/$categoria'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -683,6 +713,7 @@ export interface FileRouteTypes {
     | '/admin/access-logs'
     | '/admin/cartilhas'
     | '/admin/catalogos'
+    | '/admin/email-marketing'
     | '/admin/gate-ab'
     | '/admin/leads'
     | '/admin/permissoes'
@@ -707,7 +738,9 @@ export interface FileRouteTypes {
     | '/api/public/catalogo-dimensao-criar'
     | '/api/public/catalogo-file'
     | '/api/public/catalogo-planilha-aplicar'
+    | '/api/public/email-track'
     | '/api/public/img'
+    | '/api/public/resend-webhook'
     | '/catalog/categoria/$categoria'
   id:
     | '__root__'
@@ -747,6 +780,7 @@ export interface FileRouteTypes {
     | '/admin/access-logs'
     | '/admin/cartilhas'
     | '/admin/catalogos'
+    | '/admin/email-marketing'
     | '/admin/gate-ab'
     | '/admin/leads'
     | '/admin/permissoes'
@@ -771,7 +805,9 @@ export interface FileRouteTypes {
     | '/api/public/catalogo-dimensao-criar'
     | '/api/public/catalogo-file'
     | '/api/public/catalogo-planilha-aplicar'
+    | '/api/public/email-track'
     | '/api/public/img'
+    | '/api/public/resend-webhook'
     | '/catalog/categoria/$categoria'
   fileRoutesById: FileRoutesById
 }
@@ -812,6 +848,7 @@ export interface RootRouteChildren {
   AdminAccessLogsRoute: typeof AdminAccessLogsRoute
   AdminCartilhasRoute: typeof AdminCartilhasRoute
   AdminCatalogosRoute: typeof AdminCatalogosRoute
+  AdminEmailMarketingRoute: typeof AdminEmailMarketingRoute
   AdminGateAbRoute: typeof AdminGateAbRoute
   AdminLeadsRoute: typeof AdminLeadsRoute
   AdminPermissoesRoute: typeof AdminPermissoesRoute
@@ -829,7 +866,9 @@ export interface RootRouteChildren {
   ApiPublicCatalogoDimensaoCriarRoute: typeof ApiPublicCatalogoDimensaoCriarRoute
   ApiPublicCatalogoFileRoute: typeof ApiPublicCatalogoFileRoute
   ApiPublicCatalogoPlanilhaAplicarRoute: typeof ApiPublicCatalogoPlanilhaAplicarRoute
+  ApiPublicEmailTrackRoute: typeof ApiPublicEmailTrackRoute
   ApiPublicImgRoute: typeof ApiPublicImgRoute
+  ApiPublicResendWebhookRoute: typeof ApiPublicResendWebhookRoute
   CatalogCategoriaCategoriaRoute: typeof CatalogCategoriaCategoriaRoute
 }
 
@@ -1094,6 +1133,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCatalogosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/email-marketing': {
+      id: '/admin/email-marketing'
+      path: '/admin/email-marketing'
+      fullPath: '/admin/email-marketing'
+      preLoaderRoute: typeof AdminEmailMarketingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/gate-ab': {
       id: '/admin/gate-ab'
       path: '/admin/gate-ab'
@@ -1255,11 +1301,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCatalogoPlanilhaAplicarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/email-track': {
+      id: '/api/public/email-track'
+      path: '/api/public/email-track'
+      fullPath: '/api/public/email-track'
+      preLoaderRoute: typeof ApiPublicEmailTrackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/img': {
       id: '/api/public/img'
       path: '/api/public/img'
       fullPath: '/api/public/img'
       preLoaderRoute: typeof ApiPublicImgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/resend-webhook': {
+      id: '/api/public/resend-webhook'
+      path: '/api/public/resend-webhook'
+      fullPath: '/api/public/resend-webhook'
+      preLoaderRoute: typeof ApiPublicResendWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/catalog/categoria/$categoria': {
@@ -1350,6 +1410,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminAccessLogsRoute: AdminAccessLogsRoute,
   AdminCartilhasRoute: AdminCartilhasRoute,
   AdminCatalogosRoute: AdminCatalogosRoute,
+  AdminEmailMarketingRoute: AdminEmailMarketingRoute,
   AdminGateAbRoute: AdminGateAbRoute,
   AdminLeadsRoute: AdminLeadsRoute,
   AdminPermissoesRoute: AdminPermissoesRoute,
@@ -1368,7 +1429,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCatalogoDimensaoCriarRoute: ApiPublicCatalogoDimensaoCriarRoute,
   ApiPublicCatalogoFileRoute: ApiPublicCatalogoFileRoute,
   ApiPublicCatalogoPlanilhaAplicarRoute: ApiPublicCatalogoPlanilhaAplicarRoute,
+  ApiPublicEmailTrackRoute: ApiPublicEmailTrackRoute,
   ApiPublicImgRoute: ApiPublicImgRoute,
+  ApiPublicResendWebhookRoute: ApiPublicResendWebhookRoute,
   CatalogCategoriaCategoriaRoute: CatalogCategoriaCategoriaRoute,
 }
 export const routeTree = rootRouteImport

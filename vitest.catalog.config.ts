@@ -16,6 +16,7 @@ export default defineConfig({
       'src/lib/catalogDimensionAdjustment.test.ts',
       'src/lib/catalogSharepointApply.test.ts',
       'src/lib/precoCanal.test.ts',
+      'src/lib/emailMarketing.test.ts',
     ],
   },
 });

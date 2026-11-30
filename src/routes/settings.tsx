@@ -16,6 +16,7 @@ import {
   History,
   Lock,
   ShieldCheck,
+  Mail,
 } from "lucide-react";
 import { useAuth } from "@/store/authStore";
 import { useTemPermissao } from "@/store/permissoesStore";
@@ -184,6 +185,13 @@ function SettingsPage() {
           to: "/admin/leads",
           icon: Target,
           tela: "cfg_leads",
+        },
+        {
+          label: "E-mail Marketing",
+          description: "Disparos de e-mail para leads e clientes, com acompanhamento de entrega, abertura e clique",
+          to: "/admin/email-marketing",
+          icon: Mail,
+          tela: "cfg_leads_campanhas",
         },
       ],
     },
