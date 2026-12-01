@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { safeLocalStorage } from "@/lib/safeStorage";
 import { Loader2, Search, X, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { fetchCNPJ, formatCNPJ, isValidCNPJLength, onlyDigits } from "@/lib/cnpj";
 import { formatCEP, formatCPF, fetchCEP, isValidCPF } from "@/lib/documento";
+import { aplicarCepEntrega, aplicarCepPrincipal, cepProntoParaBusca } from "@/lib/clienteEndereco";
 import { isPfLiberado } from "@/lib/format";
 import {
   useClientes,
@@ -140,6 +141,11 @@ export function ClienteFormModal({
   const [cpfDuplicado, setCpfDuplicado] = useState<Cliente | null>(null);
   const [cepLoading, setCepLoading] = useState(false);
   const [cepErro, setCepErro] = useState<string | null>(null);
+  const [entregaCepLoading, setEntregaCepLoading] = useState(false);
+  const [entregaCepErro, setEntregaCepErro] = useState<string | null>(null);
+  const clienteRef = useRef(cliente);
+  clienteRef.current = cliente;
+  const cepSeq = useRef({ principal: 0, entrega: 0 });
   // Direcionamento de carteira (só admin/master/interno)
   const podeDirecionar = !repAtual;
   const [vendedores, setVendedores] = useState<VendedorCarteira[]>([]);
@@ -188,6 +194,11 @@ export function ClienteFormModal({
       setCpfErro(null);
       setCpfDuplicado(null);
       setCepErro(null);
+      setEntregaCepErro(null);
+      setCepLoading(false);
+      setEntregaCepLoading(false);
+      cepSeq.current.principal += 1;
+      cepSeq.current.entrega += 1;
     }
   }, [open, initial, user, profile, draftKey, draftPronto]);
 
@@ -263,30 +274,47 @@ export function ClienteFormModal({
     };
   }, [open, ehPF, cpfDigitsAtual, cliente.id]);
 
-  // Busca automática de endereço pelo CEP (ViaCEP) — só no modo pessoa física.
-  const buscarCep = async (cepValor: string) => {
-    setCepErro(null);
-    setCepLoading(true);
+  // Preenche ao completar o CEP e preserva número/complemento. Respostas de um
+  // CEP que já foi substituído são descartadas para não sobrescrever a digitação.
+  const buscarCep = async (cepValor: string, destino: "principal" | "entrega" = "principal") => {
+    const cep = onlyDigits(cepValor);
+    const seq = ++cepSeq.current[destino];
+    const setLoading = destino === "principal" ? setCepLoading : setEntregaCepLoading;
+    const setErro = destino === "principal" ? setCepErro : setEntregaCepErro;
+    setErro(null);
+    setLoading(true);
     try {
-      const r = await fetchCEP(cepValor);
-      setCliente((c) => ({
-        ...c,
-        cep: r.cep,
-        logradouro: r.logradouro || c.logradouro,
-        bairro: r.bairro || c.bairro,
-        cidade: r.cidade || c.cidade,
-        estado: r.uf || c.estado,
-      }));
-    } catch (err) {
-      setCepErro(
-        err instanceof Error ? err.message : "Não foi possível consultar o CEP.",
+      const endereco = await fetchCEP(cep);
+      const cepAtual =
+        destino === "principal" ? clienteRef.current.cep : (clienteRef.current.entregaCep ?? "");
+      if (seq !== cepSeq.current[destino] || onlyDigits(cepAtual) !== cep) return;
+      setCliente((atual) =>
+        destino === "principal"
+          ? aplicarCepPrincipal(atual, endereco)
+          : aplicarCepEntrega(atual, endereco),
       );
+    } catch (err) {
+      if (seq === cepSeq.current[destino]) {
+        setErro(err instanceof Error ? err.message : "Não foi possível consultar o CEP.");
+      }
     } finally {
-      setCepLoading(false);
+      if (seq === cepSeq.current[destino]) setLoading(false);
     }
   };
 
-
+  const handleCepChange = (valor: string, destino: "principal" | "entrega" = "principal") => {
+    const cep = formatCEP(valor);
+    update(destino === "principal" ? { cep } : { entregaCep: cep });
+    const setLoading = destino === "principal" ? setCepLoading : setEntregaCepLoading;
+    const setErro = destino === "principal" ? setCepErro : setEntregaCepErro;
+    setErro(null);
+    if (cepProntoParaBusca(cep)) {
+      void buscarCep(cep, destino);
+    } else {
+      cepSeq.current[destino] += 1;
+      setLoading(false);
+    }
+  };
 
   const handleCnpjLookup = async () => {
     const d = onlyDigits(cliente.cnpjFormatado || cliente.cnpj);
@@ -883,12 +911,7 @@ export function ClienteFormModal({
                         maxLength={9}
                         placeholder="00000-000"
                         value={formatCEP(cliente.cep ?? "")}
-                        onChange={(e) => {
-                          const v = formatCEP(e.target.value);
-                          update({ cep: v });
-                          setCepErro(null);
-                          if (v.replace(/\D/g, "").length === 8) void buscarCep(v);
-                        }}
+                        onChange={(e) => handleCepChange(e.target.value)}
                       />
                       <button
                         type="button"
@@ -1024,11 +1047,36 @@ export function ClienteFormModal({
           <TabsContent value="endereco" className="space-y-3 pt-2">
             <SectionTitle>Endereço principal (cobrança / fiscal)</SectionTitle>
             <Field label="CEP">
-              <input
-                className="input"
-                value={cliente.cep}
-                onChange={(e) => update({ cep: e.target.value })}
-              />
+              <div className="flex gap-2">
+                <input
+                  className="input flex-1"
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  maxLength={9}
+                  placeholder="00000-000"
+                  value={formatCEP(cliente.cep)}
+                  onChange={(e) => handleCepChange(e.target.value)}
+                />
+                <button
+                  type="button"
+                  aria-label="Buscar CEP do endereço principal"
+                  title="Buscar endereço pelo CEP"
+                  onClick={() => void buscarCep(cliente.cep)}
+                  disabled={cepLoading}
+                  className="px-3 rounded-md bg-surface-2 border border-border text-gold hover:border-gold disabled:opacity-40"
+                >
+                  {cepLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Search className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+              {cepErro && (
+                <p className="mt-1 text-[11px] text-stock-out" role="alert">
+                  {cepErro}
+                </p>
+              )}
             </Field>
             <Field label="Logradouro *">
               <input
@@ -1096,11 +1144,36 @@ export function ClienteFormModal({
             {!cliente.enderecoEntregaIgual && (
               <div className="space-y-3 pt-2 border-t border-border/50">
                 <Field label="CEP">
-                  <input
-                    className="input"
-                    value={cliente.entregaCep ?? ""}
-                    onChange={(e) => update({ entregaCep: e.target.value })}
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      className="input flex-1"
+                      inputMode="numeric"
+                      autoComplete="postal-code"
+                      maxLength={9}
+                      placeholder="00000-000"
+                      value={formatCEP(cliente.entregaCep ?? "")}
+                      onChange={(e) => handleCepChange(e.target.value, "entrega")}
+                    />
+                    <button
+                      type="button"
+                      aria-label="Buscar CEP do endereço de entrega"
+                      title="Buscar endereço pelo CEP"
+                      onClick={() => void buscarCep(cliente.entregaCep ?? "", "entrega")}
+                      disabled={entregaCepLoading}
+                      className="px-3 rounded-md bg-surface-2 border border-border text-gold hover:border-gold disabled:opacity-40"
+                    >
+                      {entregaCepLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Search className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                  {entregaCepErro && (
+                    <p className="mt-1 text-[11px] text-stock-out" role="alert">
+                      {entregaCepErro}
+                    </p>
+                  )}
                 </Field>
                 <Field label="Logradouro">
                   <input

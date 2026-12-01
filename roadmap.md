@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Cadastro de clientes: CEP preenche automaticamente endereço principal e de entrega, inclusive pessoa física, preservando número/complemento e descartando consultas antigas; 4 testes passaram e fluxo conferido na prévia sem salvar cliente.
+
 - [x] Preço por canal: base `site` permitida, cálculo com preço do site e fallback para varejo na tela/Excel, seletor por canal e espelho ao SNCF confirmado (`canais: 2`); 133 testes passaram e build OK.
 - [x] Preço por canal: ML Clássico/Premium conferidos com base `site`, 7%/12% e histórico `varejo → site` por Flavio; migração 0024 aplicada, sem publicar. Tela autenticada não conferida porque a sessão disponível caiu no catálogo em modo de visualização.
 
