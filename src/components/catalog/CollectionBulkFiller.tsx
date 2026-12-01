@@ -18,7 +18,7 @@ export function CollectionBulkFiller({ products }: Props) {
   const [n, setN] = useState(1);
   const [pending, setPending] = useState<Pending | null>(null);
   const addBulk = useOrder((s) => s.addBulk);
-  const presets = [6, 12, 24];
+  const presets = [3, 6, 12, 24];
 
   const buildBoxes = (perItem: number): Pending => ({
     label: `${perItem} caixa${perItem > 1 ? "s" : ""} por item`,
