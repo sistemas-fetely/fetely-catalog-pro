@@ -399,18 +399,24 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
   }, [itensKey, cepKey, benKey, recotar, itens.length]);
 
   // ----- ações de itens -----
+  const somarProduto = (atual: Item[], p: BalcaoProduto): Item[] => {
+    const ix = atual.findIndex((i) => i.sku === p.sku);
+    if (ix >= 0) {
+      const copia = [...atual];
+      const item = copia[ix];
+      if (!item) return atual;
+      copia[ix] = { ...item, quantidade: item.quantidade + 1 };
+      return copia;
+    }
+    return [...atual, { ...p, quantidade: 1 }];
+  };
   const adicionarItem = (p: BalcaoProduto) => {
-    setItens((atual) => {
-      const ix = atual.findIndex((i) => i.sku === p.sku);
-      if (ix >= 0) {
-        const copia = [...atual];
-        const item = copia[ix];
-        if (!item) return atual;
-        copia[ix] = { ...item, quantidade: item.quantidade + 1 };
-        return copia;
-      }
-      return [...atual, { ...p, quantidade: 1 }];
-    });
+    setItens((atual) => somarProduto(atual, p));
+  };
+  const adicionarItens = (ps: BalcaoProduto[]) => {
+    setItens((atual) => ps.reduce(somarProduto, atual));
+  };
+  const limparBusca = () => {
     setBuscaProduto("");
     setProdutosAchados([]);
   };
@@ -705,7 +711,7 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
           onCancelar={() => { setModoNovoCliente(false); setForm(FORM_VAZIO); }} buscandoCep={buscandoCep} onCepBlur={() => void buscarCep()}
           emailObrigatorio={emailObrigatorio} modoBalcao={modoBalcao} modo={modoSel} disabled={criando} erro={erros.cliente} erroCep={erros.cep} />
         <ItensCard busca={buscaProduto} onBusca={setBuscaProduto} buscando={buscandoProduto} resultados={produtosAchados} itens={itens}
-          cd={cdRotulo} centro={cdSel} disabled={!podeItens || criando || carregandoCarrinho || (!!itensIniciais?.length && !cdsCarregados)} onAdicionar={adicionarItem} onQuantidade={setQtd} onRemover={removerItem} erro={erros.itens}
+          cd={cdRotulo} centro={cdSel} disabled={!podeItens || criando || carregandoCarrinho || (!!itensIniciais?.length && !cdsCarregados)} onAdicionar={adicionarItem} onAdicionarVarios={adicionarItens} onLimparBusca={limparBusca} onQuantidade={setQtd} onRemover={removerItem} erro={erros.itens}
           carregandoCarrinho={carregandoCarrinho || (!!itensIniciais?.length && !cdsCarregados)} indisponiveisCarrinho={indisponiveisCarrinho} />
         <EntregaCard criacao={!detalhe} form={form} onCampo={onCampo} onCepBlur={() => void buscarCep()} buscandoCep={buscandoCep}
           cotacao={cotacao} cotando={calculando} semItens={itens.length === 0} modo={modoSel} onModo={setModoSel} cd={cdRotulo} modoBalcao={modoBalcao} disabled={!podeItens || criando}
