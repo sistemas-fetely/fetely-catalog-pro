@@ -68,6 +68,46 @@ export function modosCorreiosVisiveis(opcoes: OpcaoEntrega[]): ModoEntrega[] {
   return ["retirada", ...expressos, "sedex", "pac", "frete_fetely"];
 }
 const dataLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** Calendar-only values are parsed locally, never as UTC ISO instants. */
+export function dataCalendarioLocal(valor: string | null | undefined): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor ?? "");
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return dataLocal(d) === valor ? d : null;
+}
+export function hojeSaoPaulo(agora: Date = new Date()): string {
+  const partes = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(agora);
+  const parte = (tipo: string) => partes.find(p => p.type === tipo)?.value ?? "";
+  return `${parte("year")}-${parte("month")}-${parte("day")}`;
+}
+export function formatarExpectativaCliente(valor: string | null | undefined, curta = false): string | null {
+  if (!dataCalendarioLocal(valor)) return null;
+  const [ano, mes, dia] = (valor ?? "").split("-");
+  return `${dia}/${mes}${curta ? "" : `/${ano}`}`;
+}
+export function textoExpectativaCliente(valor: string | null | undefined): string | null {
+  const data = formatarExpectativaCliente(valor);
+  return data ? `Cliente espera receber em ${data}` : null;
+}
+export function expectativaParaEnvio(valor: string, original?: string | null): { data_expectativa_cliente?: string } {
+  return original === undefined ? valor ? { data_expectativa_cliente: valor } : {} : valor !== (original ?? "") ? { data_expectativa_cliente: valor } : {};
+}
+export function erroExpectativaCliente(valor: string, original?: string | null, agora: Date = new Date()): string | null {
+  if (!valor || original !== undefined && valor === (original ?? "")) return null;
+  if (!dataCalendarioLocal(valor)) return "Informe uma data válida para a expectativa do cliente.";
+  return valor < hojeSaoPaulo(agora) ? `Data de expectativa do cliente (${formatarExpectativaCliente(valor)}) não pode ser no passado.` : null;
+}
+export function tomExpectativaCliente(valor: string | null | undefined, pedido: { estagio: string | null; situacao: string | null; cancelado_em: string | null }, agora: Date = new Date()): "normal" | "atencao" | "erro" {
+  const alvo = dataCalendarioLocal(valor);
+  const hoje = dataCalendarioLocal(hojeSaoPaulo(agora));
+  if (!alvo || !hoje || pedido.cancelado_em || [pedido.estagio, pedido.situacao].some(s => /^(entregue|entregues|entregado|cancelado)$/i.test(s?.trim() ?? ""))) return "normal";
+  const ordinal = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+  const dias = ordinal(alvo) - ordinal(hoje);
+  return dias < 0 ? "erro" : dias <= 1 ? "atencao" : "normal";
+}
+export function textoMensagemPedidoB2c(p: { instrucao_expedicao?: string | null; observacao_pedido?: string | null }): string {
+  return [p.instrucao_expedicao?.trim() ? `Instrução para expedição: ${p.instrucao_expedicao.trim()}` : "", p.observacao_pedido?.trim() ? `Observação: ${p.observacao_pedido.trim()}` : ""].filter(Boolean).join("\n\n");
+}
 /** SNCF data_prevista (YYYY-MM-DD) as "hoje", "amanhã" or "qua, 02/12"; null when absent/invalid. */
 export function textoEntregaPrevista(data: string | null | undefined, agora: Date = new Date()): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(data ?? "");

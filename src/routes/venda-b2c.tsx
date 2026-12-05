@@ -2,14 +2,15 @@ import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-route
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { MODO_LABEL } from "@/lib/balcaoPedido";
+import { MODO_LABEL, formatarExpectativaCliente, textoMensagemPedidoB2c, tomExpectativaCliente } from "@/lib/balcaoPedido";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Copy, RefreshCw, Search, Store } from "lucide-react";
+import { Copy, MessageSquare, RefreshCw, Search, Store } from "lucide-react";
 import { useAuth } from "@/store/authStore";
 import { balcao } from "@/hooks/useBalcao";
 import { EstoqueTab } from "@/components/balcao/EstoqueTab";
@@ -54,6 +55,9 @@ type MeuPedido = {
   codigo_rastreio: string | null;
   rastreio_servico: string | null;
   cancelado_em: string | null;
+  data_expectativa_cliente?: string | null;
+  instrucao_expedicao?: string | null;
+  observacao_pedido?: string | null;
 };
 
 function copiar(texto: string, rotulo = "Copiado") {
@@ -288,17 +292,22 @@ function MeusPedidosTab({ escopo, abrirPedidoId, onPedidoAberto }: { escopo: "me
                 {filtrados.map((p) => {
                   const pago = !!p.pagamento_confirmado_em;
                   const cancelado = !!p.cancelado_em;
+                  const expectativa = formatarExpectativaCliente(p.data_expectativa_cliente, true);
+                  const tom = tomExpectativaCliente(p.data_expectativa_cliente, p);
+                  const mensagem = textoMensagemPedidoB2c(p);
                   return (
                     <TableRow key={p.id}>
                       <TableCell>
                         <span className="block whitespace-nowrap text-sm font-medium text-text-primary">
                           {p.id_externo ?? "—"}
+                          {mensagem && <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="sm" aria-label="Ver instrução e observação do pedido" className={`ml-1 h-7 w-7 p-0 ${p.instrucao_expedicao?.trim() ? "text-warning" : "text-muted-foreground"}`}><MessageSquare className="h-3.5 w-3.5" /></Button></TooltipTrigger><TooltipContent className="max-w-80 whitespace-pre-wrap break-words">{mensagem}</TooltipContent></Tooltip>}
                         </span>
                         <span className="whitespace-nowrap text-xs text-text-secondary">
                           {p.recebido_em
                             ? new Date(p.recebido_em).toLocaleDateString("pt-BR")
                             : ""}
                         </span>
+                        {expectativa && <span className={`block whitespace-nowrap text-xs ${tom === "erro" ? "text-destructive" : tom === "atencao" ? "text-warning" : "text-text-secondary"}`}>espera {expectativa}</span>}
                       </TableCell>
                       <TableCell className="min-w-32 whitespace-normal break-words">
                         <span className="block text-sm text-text-primary">

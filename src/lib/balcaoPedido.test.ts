@@ -2,6 +2,54 @@
 import { expect, test } from "bun:test";
 import { modoEntregaDe, modosCorreiosVisiveis, textoEntregaPrevista, balcaoDosCds, clienteParaCriacaoBalcao, cpfPrivado, enderecoParaCotacao, entregaImediata, juntarObservacao, modalidadesVisiveis, normalizarNsu, pendenciaBasica, pendenciaEnderecoClienteBalcao, preencherClientePreservandoEndereco, prepararProximaVenda, selecionarModoEntrega, separarObservacao, somenteBalcao, vendaImediataConcluida } from "./balcaoPedido";
 import { FORM_VAZIO, type OpcaoEntrega } from "../components/balcao/types";
+import { dataCalendarioLocal, hojeSaoPaulo, expectativaParaEnvio, erroExpectativaCliente, tomExpectativaCliente, textoMensagemPedidoB2c } from "./balcaoPedido";
+
+test("expectativa interpreta YYYY-MM-DD como calendário local e rejeita datas impossíveis", () => {
+  const d = dataCalendarioLocal("2026-12-05");
+  expect(d?.getDate()).toBe(5); expect(d?.getMonth()).toBe(11);
+  expect(dataCalendarioLocal("2026-02-30")).toBeNull();
+  expect(dataCalendarioLocal("2026-12-05extra")).toBeNull();
+});
+test("hoje usa São Paulo mesmo quando UTC já está no dia seguinte", () => {
+  expect(hojeSaoPaulo(new Date("2026-12-06T02:59:00Z"))).toBe("2026-12-05");
+  expect(hojeSaoPaulo(new Date("2026-12-06T03:00:00Z"))).toBe("2026-12-06");
+});
+test("criação omite expectativa vazia e envia somente quando preenchida", () => {
+  expect(expectativaParaEnvio("")).toEqual({});
+  expect(expectativaParaEnvio("2026-12-06")).toEqual({ data_expectativa_cliente: "2026-12-06" });
+});
+test("edição distingue preservar, definir e limpar expectativa", () => {
+  expect(expectativaParaEnvio("2026-12-06", "2026-12-06")).toEqual({});
+  expect(expectativaParaEnvio("", null)).toEqual({});
+  expect(expectativaParaEnvio("2026-12-07", "2026-12-06")).toEqual({ data_expectativa_cliente: "2026-12-07" });
+  expect(expectativaParaEnvio("", "2026-12-06")).toEqual({ data_expectativa_cliente: "" });
+});
+test("data passada nova é recusada, mas a data antiga não alterada não bloqueia edição", () => {
+  const agora = new Date("2026-12-05T13:00:00Z");
+  expect(erroExpectativaCliente("2026-12-04", undefined, agora)).not.toBeNull();
+  expect(erroExpectativaCliente("2026-12-05", undefined, agora)).toBeNull();
+  expect(erroExpectativaCliente("2026-12-04", "2026-12-04", agora)).toBeNull();
+  expect(erroExpectativaCliente("2026-02-30", undefined, agora)).not.toBeNull();
+  expect(erroExpectativaCliente("", "2026-12-04", agora)).toBeNull();
+});
+const aberto = { estagio: "aguardando_pagamento", situacao: null, cancelado_em: null };
+test("expectativa tem atenção hoje e amanhã, erro no passado, normal depois de amanhã", () => {
+  const agora = new Date("2026-12-05T13:00:00Z");
+  expect(tomExpectativaCliente("2026-12-05", aberto, agora)).toBe("atencao");
+  expect(tomExpectativaCliente("2026-12-06", aberto, agora)).toBe("atencao");
+  expect(tomExpectativaCliente("2026-12-04", aberto, agora)).toBe("erro");
+  expect(tomExpectativaCliente("2026-12-07", aberto, agora)).toBe("normal");
+});
+test("entregues ou cancelados não geram alerta de expectativa atrasada", () => {
+  const agora = new Date("2026-12-05T13:00:00Z");
+  expect(tomExpectativaCliente("2026-12-04", { ...aberto, estagio: "entregue" }, agora)).toBe("normal");
+  expect(tomExpectativaCliente("2026-12-04", { ...aberto, situacao: "Entregue" }, agora)).toBe("normal");
+  expect(tomExpectativaCliente("2026-12-04", { ...aberto, cancelado_em: "2026-12-05" }, agora)).toBe("normal");
+});
+test("mensagens do pedido preservam instrução primeiro e observação separada", () => {
+  expect(textoMensagemPedidoB2c({ instrucao_expedicao: "Presente", observacao_pedido: "Portaria" })).toBe("Instrução para expedição: Presente\n\nObservação: Portaria");
+  expect(textoMensagemPedidoB2c({})).toBe("");
+});
 
 const opcao = (modo: OpcaoEntrega["modo"], valor: number, prazo: number | null, ok = true): OpcaoEntrega => ({ modo, ok, frete_cobrado: valor, prazo_dias: prazo, valor_itens: 100, desconto_pedido: 0, valor_total: 100 + valor, gratis: false, fonte: null, avisos: [] });
 test("SEDEX cheaper and faster hides PAC", () => {

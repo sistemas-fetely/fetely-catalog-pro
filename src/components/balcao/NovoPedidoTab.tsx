@@ -29,6 +29,7 @@ import { resolverItensDoCarrinho, type ItemInicialB2c } from "@/lib/balcaoCarrin
 import { exigirUrlPagamentoB2c, PAGAMENTO_PADRAO_B2C, pagamentoParaCriacaoB2c, rotuloPagamentoB2c, usaLinkPagamentoB2c, type LinkPagamentoB2c } from "@/lib/balcaoPagamento";
 import { LinkPagamento } from "./LinkPagamento";
 import { modoAoTrocarOrigem, parametrosCotacaoTransportadora, saiDaXpm, selecionarTransportadora } from "@/lib/balcaoTransportadora";
+import { erroExpectativaCliente, expectativaParaEnvio, hojeSaoPaulo, textoExpectativaCliente } from "@/lib/balcaoPedido";
 
 const objeto = (v: unknown): Record<string, unknown> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
 export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFechar, itensIniciais, onItensIniciaisConsumidos }: {
@@ -182,6 +183,11 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
   const observacaoInicial = separarObservacao(detalhe?.pedido.observacao ?? "");
   const [observacao, setObservacao] = useState(observacaoInicial.observacao);
   const [expedicao, setExpedicao] = useState(observacaoInicial.expedicao);
+  const expectativaOriginal = detalhe?.pedido.data_expectativa_cliente ?? "";
+  const [dataExpectativaCliente, setDataExpectativaCliente] = useState(expectativaOriginal);
+  const expectativaPatch = expectativaParaEnvio(dataExpectativaCliente, detalhe ? expectativaOriginal : undefined);
+  const expectativaMudou = !!detalhe && podeItens && expectativaPatch.data_expectativa_cliente !== undefined;
+  const erroExpectativa = erroExpectativaCliente(dataExpectativaCliente, detalhe ? expectativaOriginal : undefined);
   const observacaoCompleta = juntarObservacao(expedicao, observacao);
 
   // (f) Resultado
@@ -470,7 +476,7 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
     form, cpf: detalhe ? form.cpf : clienteSel?.cpf ?? form.cpf, itens, modo: modoSel, cotando: calculando,
     entregaDisponivel: entregaOk, motivoBeneficioOk: motivoOk, pagamento,
     bonificacaoOk: !!detalhe || bonifOk, emailCartaoOk: !emailObrigatorio || !!clienteSel || form.email.trim().includes("@"), nsu });
-  const podeCriar = !pendenciaCriacao && !criando;
+  const podeCriar = !pendenciaCriacao && !erroExpectativa && !criando;
 
   const normalizarCampo = (k: string, v: string) => ["cpf", "cep", "telefone"].includes(k) ? soDigitos(v) : v.trim();
   const clientePatch: Record<string, string> = {};
@@ -484,13 +490,13 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
   const entregaMudou = !!detalhe && (modoSel !== modoInicial || cdSel !== cdInicial || enderecoMudou || JSON.stringify(beneficio) !== JSON.stringify(benInicial));
   const pedidoMudou = !!detalhe && podeItens && (itensMudaram || entregaMudou || observacaoCompleta !== (detalhe.pedido.observacao ?? ""));
   const meioMudou = !!detalhe && !bonif && pagamento !== detalhe.pedido.pagamento;
-  const temAlteracao = pedidoMudou || meioMudou || Object.keys(clientePatch).length > 0;
+  const temAlteracao = pedidoMudou || expectativaMudou || meioMudou || Object.keys(clientePatch).length > 0;
   const podeSalvarOriginal = podeEditar && temAlteracao && motivoAlteracao.trim().length >= 3 && !criando && (!pedidoMudou || (itens.length > 0 && (!entregaMudou || entregaOk) && !calculando && motivoOk));
   const pendenciaEdicao: Pendencia | null = !podeEditar ? null : !temAlteracao ?
     { card: "resumo", mensagem: "Nenhuma alteração para salvar" } : pedidoMudou && pendenciaCriacao ? pendenciaCriacao :
     calculando ? { card: "entrega", mensagem: "Aguarde a cotação da entrega" } :
     motivoAlteracao.trim().length < 3 ? { card: "resumo", campo: "balcao-motivo-alteracao", mensagem: "Informe o motivo da alteração (mín. 3 caracteres)" } : null;
-  const podeSalvar = podeSalvarOriginal && !pendenciaEdicao;
+  const podeSalvar = podeSalvarOriginal && !pendenciaEdicao && !erroExpectativa;
   const pendencia = detalhe ? pendenciaEdicao : pendenciaCriacao;
   const focarPendencia = () => {
     if (!pendencia) return;
@@ -513,7 +519,7 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
         if (!cot || !cot.opcoes.some(o => o.modo === modoSel && o.ok)) throw new Error(erroCotacao.current || "Não foi possível recalcular a entrega. Tente de novo.");
       }
       const entrega = modoSel === "balcao" ? entregaImediata(cdSel, pagamento, nsu) : modoSel === "retirada" ? { modo: modoSel, centro_codigo: cdSel, beneficio } : { modo: modoSel, centro_codigo: cdSel, cotacao_id: cot?.cotacao_id, endereco: enderecoAtual, beneficio };
-      const r = await salvarAlteracaoBalcao({ fop_profile_id: userId, pedido_id: detalhe.pedido.id, motivo: motivoAlteracao, cliente: clientePatch, pedidoAlterado: pedidoMudou, meioAlterado: meioMudou, itens: itensPayload, entrega, observacao: observacaoCompleta, meio: pagamento as AlteracaoBalcao["meio"] });
+      const r = await salvarAlteracaoBalcao({ fop_profile_id: userId, pedido_id: detalhe.pedido.id, motivo: motivoAlteracao, cliente: clientePatch, pedidoAlterado: pedidoMudou, meioAlterado: meioMudou, itens: itensPayload, entrega, observacao: observacaoCompleta, meio: pagamento as AlteracaoBalcao["meio"], ...(expectativaMudou ? expectativaPatch : {}) });
       setResultadoEdicao(r);
       setCriado({ pedido_id: detalhe.pedido.id, id_externo: detalhe.pedido.id_externo, valor_total: Number(r.valor_total ?? detalhe.pedido.valor_liquido), link_pagamento: typeof r.link_pagamento === "string" ? r.link_pagamento : null, pix_copia_cola: typeof r.pix_copia_cola === "string" ? r.pix_copia_cola : null, link_erro: typeof r.link_erro === "string" ? r.link_erro : null, avisos: Array.isArray(r.avisos) ? r.avisos as PedidoCriado["avisos"] : [] });
       toast.success("Pedido atualizado");
@@ -568,6 +574,7 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
         cliente: clientePayload,
         itens: itens.map((i) => ({ sku: i.sku, quantidade: i.quantidade })),
         entrega: entregaPayload,
+        ...expectativaPatch,
         ...pagamentoParaCriacaoB2c(pagamento, maxParcelas),
         // bonificacao é o discriminador aceito pelo SNCF: ele grava
         // forma_solicitada=sem_pagamento e mantém seu cálculo de bonificação.
@@ -653,6 +660,7 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
     setMaxParcelas(1);
     setObservacao("");
     setExpedicao("");
+    setDataExpectativaCliente("");
     setErros({});
     setCriado(null);
   };
@@ -675,10 +683,11 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
     itens: itens.map(i => ({ codigo: i.sku, descricao: i.nome, quantidade: i.quantidade, unitario: i.preco_varejo })),
     subtotal: opcaoSel?.valor_itens ?? subtotalLocal, desconto: opcaoSel?.desconto_pedido ?? 0, frete: opcaoSel?.frete_cobrado ?? 0,
     modalidade: entregaLabel(modoSel, cdRotulo), dataPrevista: opcaoSel?.data_prevista ?? (entregaMudou ? null : typeof freteOriginal.data_prevista === "string" ? freteOriginal.data_prevista : null),
+    dataExpectativaCliente,
     total: criado.valor_total, pagamento: rotuloPagamentoB2c(pagamento), pago: false, bonificado: pagamento === "bonificacao", link: criado.link_pagamento,
   } : null;
   const dadosDetalhe: DadosPedidoB2c | null = detalhe ? dadosPdfDoDetalhe(detalhe) : null;
-  if (criado) return <PedidoResultado criado={criado} pagamento={pagamento} clienteNome={clienteSel?.nome ?? form.nome}
+  if (criado) return <PedidoResultado criado={criado} pagamento={pagamento} clienteNome={clienteSel?.nome ?? form.nome} dataExpectativaCliente={dataExpectativaCliente}
     clienteTelefone={clienteSel?.telefone ?? form.telefone} clienteEmail={form.email} modo={modoSel} cd={cdRotulo} opcao={opcaoSel} dataPrevistaOriginal={entregaMudou ? null : typeof freteOriginal.data_prevista === "string" ? freteOriginal.data_prevista : null} edicao={!!detalhe}
     resultadoEdicao={resultadoEdicao} totalAnterior={detalhe?.pedido.valor_liquido} gerandoLink={gerandoLink}
     onGerarLink={() => void gerarNovoLink()} onNovo={detalhe ? onVoltar : limparTudo}
@@ -686,6 +695,7 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
   return <div data-balcao-evento={modoBalcao ? "true" : undefined} className="space-y-4 pb-32 lg:pb-0">
     {detalhe && <div className="space-y-2"><Button variant="outline" onClick={onVoltar}>Voltar para meus pedidos</Button>
       <h2 className="text-lg font-medium">{detalhe.pedido.id_externo}</h2>
+      {textoExpectativaCliente(detalhe.pedido.data_expectativa_cliente) && <p className="text-sm text-muted-foreground">{textoExpectativaCliente(detalhe.pedido.data_expectativa_cliente)}</p>}
       <p className="text-sm text-muted-foreground">{detalhe.pedido.situacao ?? detalhe.pedido.estagio} · {rotuloPagamentoB2c(detalhe.pedido.pagamento)} · Total {brl(detalhe.pedido.valor_liquido)}{detalhe.pedido.nf_numero ? ` · NF ${detalhe.pedido.nf_numero}` : ""}</p>
       {!detalhe.permissoes.eh_dono && detalhe.pedido.vendedor_nome && !detalhe.pedido.pagamento_confirmado_em && !detalhe.pedido.cancelado_em &&
         <p className="text-xs text-muted-foreground">Pedido de {detalhe.pedido.vendedor_nome} — você pode editar até o pagamento</p>}
@@ -820,6 +830,11 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
         <Card className="rounded-lg border-warning/50 bg-warning/10"><CardHeader className="p-4 sm:p-6"><CardTitle className="flex items-center gap-2 text-base tracking-normal"><AlertTriangle className="h-4 w-4 text-warning" />Instrução para expedição</CardTitle></CardHeader><CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
           <Textarea aria-label="Instrução para expedição" rows={3} value={expedicao} onChange={e => setExpedicao(e.target.value)} disabled={!podeItens || criando} placeholder="Ex.: enviar apenas a peça, embalar para presente… Aparece em destaque para a Mesa SP" />
         </CardContent></Card>
+        <Card className="rounded-lg"><CardHeader className="p-4 sm:p-6"><CardTitle className="text-base tracking-normal">Cliente espera receber em</CardTitle></CardHeader><CardContent className="space-y-2 p-4 pt-0 sm:p-6 sm:pt-0">
+          <Label htmlFor="balcao-expectativa-cliente">Cliente espera receber em (opcional)</Label>
+          <Input id="balcao-expectativa-cliente" type="date" min={detalhe && dataExpectativaCliente === expectativaOriginal && expectativaOriginal < hojeSaoPaulo() ? undefined : hojeSaoPaulo()} value={dataExpectativaCliente} onChange={e => setDataExpectativaCliente(e.target.value)} disabled={!podeItens || criando} aria-invalid={!!erroExpectativa} aria-describedby={erroExpectativa ? "balcao-expectativa-erro" : undefined} />
+          {erroExpectativa && <p id="balcao-expectativa-erro" role="alert" className="text-sm text-destructive">{erroExpectativa}</p>}
+        </CardContent></Card>
         <Card className="rounded-lg"><CardHeader className="p-4 sm:p-6"><CardTitle className="text-base tracking-normal">Observação</CardTitle></CardHeader><CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
           <Textarea aria-label="Observação" rows={3} value={observacao} onChange={e => setObservacao(e.target.value)} disabled={!podeItens || criando} placeholder="Opcional" />
         </CardContent></Card>
@@ -829,7 +844,7 @@ export function NovoPedidoTab({ detalhe, onVoltar, onSalvo, onAbrirPedido, onFec
         modo={modoSel} cd={cdRotulo} total={total} pagamento={pagamento} parcelas={maxParcelas} pendencia={pendencia} onPendencia={focarPendencia}
         onSubmit={submit} disabled={detalhe ? !podeSalvar : !podeCriar} enviando={criando} edicao={!!detalhe} somenteLeitura={!!detalhe && !podeEditar}
         motivo={motivoAlteracao} onMotivo={setMotivoAlteracao} pagamentoRefeito={pagamentoRefeito}
-        onCancelar={detalhe ? undefined : cancelarPedido} temConteudo={temConteudo} />
+        onCancelar={detalhe ? undefined : cancelarPedido} temConteudo={temConteudo} dataExpectativaCliente={dataExpectativaCliente} />
     </div>
   </div>;
 }

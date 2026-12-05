@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] B2C expectativa do cliente: criação/edição com campo opcional e alteração apenas quando modificada, lista/detalhe/resumo/PDF, alertas e mensagens; 104 testes B2C passaram e build automático OK, sem publicação. Conferência visual não realizada: sessão disponível redireciona ao portal de cliente.
+
 - [x] Cadastro de clientes: CEP preenche automaticamente endereço principal e de entrega, inclusive pessoa física, preservando número/complemento e descartando consultas antigas; 4 testes passaram e fluxo conferido na prévia sem salvar cliente.
 
 - [x] Preço por canal: base `site` permitida, cálculo com preço do site e fallback para varejo na tela/Excel, seletor por canal e espelho ao SNCF confirmado (`canais: 2`); 133 testes passaram e build OK.

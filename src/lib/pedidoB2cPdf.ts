@@ -1,6 +1,6 @@
 // B2C (Venda Direta) order PDF: pure content assembly + jsPDF render following the B2B orderPdf header.
 import type { PedidoDetalhe } from "@/components/balcao/types";
-import { MODO_LABEL, modoEntregaDe, textoEntregaPrevista } from "@/lib/balcaoPedido";
+import { MODO_LABEL, modoEntregaDe, textoEntregaPrevista, textoExpectativaCliente } from "@/lib/balcaoPedido";
 import { rotuloPagamentoB2c } from "@/lib/balcaoPagamento";
 
 export type DadosPedidoB2c = {
@@ -9,6 +9,7 @@ export type DadosPedidoB2c = {
   itens: { codigo: string; descricao: string; quantidade: number; unitario: number }[];
   subtotal: number; desconto: number; frete: number; modalidade: string | null; dataPrevista: string | null;
   total: number; pagamento: string; pago: boolean; bonificado?: boolean; cancelado?: boolean; link: string | null;
+  dataExpectativaCliente?: string | null;
 };
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -35,6 +36,7 @@ export function conteudoPedidoB2cPdf(d: DadosPedidoB2c, agora: Date = new Date()
       ["Total", brl(d.total)],
     ] as [string, string][],
     entregaPrevista,
+    expectativaCliente: textoExpectativaCliente(d.dataExpectativaCliente),
     pagamento: d.pagamento,
     situacao,
     link: situacao === "Aguardando pagamento" && d.link ? d.link : null,
@@ -81,11 +83,13 @@ export async function gerarPedidoB2cPdf(d: DadosPedidoB2c) {
   }
   doc.setFontSize(9); doc.setFont("helvetica", "normal"); doc.setTextColor("#6a6a6a");
   if (c.entregaPrevista) { doc.text(c.entregaPrevista, m, y); y += 5; }
+  if (c.expectativaCliente) { doc.text(c.expectativaCliente, m, y); y += 5; }
   doc.text(`Pagamento: ${c.pagamento} · Situação: ${c.situacao}`, m, y); y += 5;
   if (c.link) {
     doc.setTextColor("#b8923a"); doc.text("Link de pagamento:", m, y); y += 5;
     const linhas = doc.splitTextToSize(c.link, w - m * 2) as string[];
-    linhas.forEach((l, i) => doc.textWithLink(l, m, y + i * 4.5, { url: c.link! }));
+    const link = c.link;
+    linhas.forEach((l, i) => doc.textWithLink(l, m, y + i * 4.5, { url: link }));
   }
   const blob = doc.output("blob");
   const base64 = (doc.output("datauristring") as string).split(",")[1] ?? "";
@@ -117,5 +121,6 @@ export function dadosPdfDoDetalhe(d: PedidoDetalhe): DadosPedidoB2c {
     modalidade: modalidadeB2c(d.pedido.modal ?? d.pedido.frete_tipo), dataPrevista: typeof frete.data_prevista === "string" ? frete.data_prevista : null,
     total: d.pedido.valor_liquido, pagamento: rotuloPagamentoB2c(d.pedido.pagamento), pago: !!d.pedido.pagamento_confirmado_em,
     bonificado: d.pedido.pagamento === "sem_pagamento", cancelado: !!d.pedido.cancelado_em, link: d.pedido.link_pagamento,
+    dataExpectativaCliente: d.pedido.data_expectativa_cliente ?? null,
   };
 }

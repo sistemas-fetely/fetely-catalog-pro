@@ -58,6 +58,7 @@ export type PedidoDetalhe = {
     endereco_entrega: Record<string, unknown> | null;
     itens: { sku: string; descricao: string; quantidade: number; valor_unitario: number }[];
     observacao: string | null; pagamento: MeioPagamento | "sem_pagamento"; link_pagamento: string | null;
+    data_expectativa_cliente?: string | null; instrucao_expedicao?: string | null; observacao_pedido?: string | null;
     pagamento_confirmado_em: string | null; nf_numero: string | null; vendedor_nome: string | null; cancelado_em: string | null; criado_em?: string | null;
   };
   cliente: BalcaoCliente;

@@ -49,6 +49,7 @@ export type AlteracaoBalcao = {
   itens: { sku: string; quantidade: number }[];
   entrega: Record<string, unknown>;
   observacao: string;
+  data_expectativa_cliente?: string;
   meio: MeioCobrancaB2c;
 };
 
@@ -62,10 +63,11 @@ export async function salvarAlteracaoBalcao(
   let resultado: Record<string, unknown> = {};
   const clienteAlterado = Object.keys(a.cliente).length > 0;
   if (clienteAlterado) resultado = await chamar("balcao_cliente_atualizar", { ...base, cliente: a.cliente });
-  if (a.pedidoAlterado || (a.meioAlterado && clienteAlterado)) {
+  if (a.pedidoAlterado || a.data_expectativa_cliente !== undefined || (a.meioAlterado && clienteAlterado)) {
     resultado = await chamar("balcao_editar", {
       ...base, itens: a.itens, entrega: a.entrega, observacao: a.observacao,
       meio: a.meioAlterado ? a.meio : null,
+      ...(a.data_expectativa_cliente !== undefined ? { data_expectativa_cliente: a.data_expectativa_cliente } : {}),
     });
   } else if (a.meioAlterado) {
     resultado = await chamar("balcao_trocar_meio", { ...base, meio: a.meio });

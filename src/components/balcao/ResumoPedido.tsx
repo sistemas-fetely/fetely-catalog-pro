@@ -15,7 +15,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Loader2, X } from "lucide-react";
-import { brl, type Pendencia } from "@/lib/balcaoPedido";
+import { brl, textoExpectativaCliente, type Pendencia } from "@/lib/balcaoPedido";
 import { ProdutoThumb } from "./ProdutoThumb";
 import { PAGAMENTO_ICON } from "./PagamentoCard";
 import { entregaLabel } from "./EntregaCard";
@@ -23,11 +23,12 @@ import type { Item, MeioPagamento, ModoEntrega } from "./types";
 import { resumoPagamentoB2c } from "@/lib/balcaoPagamento";
 
 export function ResumoPedido({ cliente, itens, valorItens, desconto, motivoDesconto, frete, modo, cd, total, pagamento, parcelas,
-  pendencia, onPendencia, onSubmit, disabled, enviando, edicao, somenteLeitura, motivo, onMotivo, pagamentoRefeito, onCancelar, temConteudo }: {
+  pendencia, onPendencia, onSubmit, disabled, enviando, edicao, somenteLeitura, motivo, onMotivo, pagamentoRefeito, onCancelar, temConteudo, dataExpectativaCliente }: {
   cliente: string; itens: Item[]; valorItens: number; desconto: number; motivoDesconto: string; frete: number | null; modo: ModoEntrega; cd: string;
   total: number; pagamento: MeioPagamento | null; parcelas: number; pendencia: Pendencia | null; onPendencia: () => void;
   onSubmit: () => void; disabled: boolean; enviando: boolean; edicao: boolean; somenteLeitura: boolean; motivo: string; onMotivo: (v: string) => void; pagamentoRefeito?: string;
   onCancelar?: () => void; temConteudo?: boolean;
+  dataExpectativaCliente?: string;
 }) {
   const [confirmarCancelamento, setConfirmarCancelamento] = useState(false);
   const mostrarCancelar = !!onCancelar && !edicao;
@@ -54,6 +55,7 @@ export function ResumoPedido({ cliente, itens, valorItens, desconto, motivoDesco
           </div>
           <Separator />
           <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-medium">Total</span><span className="text-3xl font-semibold">{brl(total)}</span></div>
+          {textoExpectativaCliente(dataExpectativaCliente) && <p className="text-sm text-muted-foreground">{textoExpectativaCliente(dataExpectativaCliente)}</p>}
           {pagamento === "bonificacao" && <p className="text-xs text-muted-foreground">Prévia · valor final calculado pelo SNCF</p>}
           <p className="flex items-center gap-2 text-sm text-muted-foreground">{Icon && <Icon className="h-4 w-4 shrink-0" />}{textoMeio}</p>
           {pagamentoRefeito && <p role="status" className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm text-warning">{pagamentoRefeito}</p>}

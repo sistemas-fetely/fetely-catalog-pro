@@ -46,6 +46,21 @@ test("edição sem troca preserva meio com null", async () => {
   const r = recorder();
   await salvarAlteracaoBalcao({ ...base, pedidoAlterado: true }, r.chamar);
   expect(r.calls[0]?.body.meio).toBeNull();
+  expect(r.calls[0]?.body).not.toHaveProperty("data_expectativa_cliente");
+});
+test("alterar somente expectativa usa balcao_editar e mantém o meio", async () => {
+  const r = recorder();
+  await salvarAlteracaoBalcao({ ...base, data_expectativa_cliente: "2026-12-06" }, r.chamar);
+  expect(r.calls.map(c => c.tipo)).toEqual(["balcao_editar"]);
+  expect(r.calls[0]?.body).toMatchObject({ data_expectativa_cliente: "2026-12-06", meio: null });
+});
+test("limpar expectativa envia string vazia em vez de omitir", async () => {
+  const r = recorder();
+  await salvarAlteracaoBalcao({ ...base, data_expectativa_cliente: "" }, r.chamar);
+  expect(r.calls[0]?.body.data_expectativa_cliente).toBe("");
+});
+test("erro real de expectativa do SNCF é mantido", async () => {
+  await expect(salvarAlteracaoBalcao({ ...base, data_expectativa_cliente: "2026-12-04" }, async () => { throw new Error("Data de expectativa do cliente (04/12/2026) nao pode ser no passado."); })).rejects.toThrow("Data de expectativa do cliente (04/12/2026) nao pode ser no passado.");
 });
 test("erro no cliente interrompe edição e preserva mensagem", async () => {
   const calls: string[] = [];

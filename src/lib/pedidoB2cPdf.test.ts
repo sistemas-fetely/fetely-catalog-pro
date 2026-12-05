@@ -59,9 +59,15 @@ test("detalhe do SNCF vira dados do PDF com data prevista e desconto", async () 
   const d = dadosPdfDoDetalhe({
     pedido: { id: "1", id_externo: "VD-9", estagio: "aguardando_pagamento", situacao: null, valor_bruto: 100, valor_frete: 10, valor_liquido: 100, frete_tipo: null, modal: "sedex10",
       endereco_entrega: { frete: { data_prevista: "2026-12-02" } }, itens: [{ sku: "A", descricao: "Prato", quantidade: 2, valor_unitario: 50 }], observacao: null,
-      pagamento: "pix_safra" as never, link_pagamento: "https://x", pagamento_confirmado_em: null, nf_numero: null, vendedor_nome: "Rafa", cancelado_em: null },
+      pagamento: "pix_safra" as never, link_pagamento: "https://x", pagamento_confirmado_em: null, nf_numero: null, vendedor_nome: "Rafa", cancelado_em: null, data_expectativa_cliente: "2026-12-06" },
     cliente: { id: "c", nome: "Ana", cpf: null, telefone: null, email: "a@b.com", cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null },
     permissoes: { eh_dono: true, editar_itens: true, trocar_meio: true, editar_cliente: true, motivo_bloqueio: null },
   });
-  expect(d).toMatchObject({ numero: "VD-9", desconto: 10, dataPrevista: "2026-12-02", modalidade: "Correios SEDEX 10", link: "https://x", pago: false });
+  expect(d).toMatchObject({ numero: "VD-9", desconto: 10, dataPrevista: "2026-12-02", modalidade: "Correios SEDEX 10", link: "https://x", pago: false, dataExpectativaCliente: "2026-12-06" });
+});
+test("PDF mantém expectativa do cliente separada da previsão de entrega", () => {
+  const c = conteudoPedidoB2cPdf({ ...base, dataExpectativaCliente: "2026-12-06" }, agora);
+  expect(c.expectativaCliente).not.toBeNull();
+  expect(c.entregaPrevista).toBe("Entrega prevista: qua, 02/12");
+  expect(conteudoPedidoB2cPdf(base, agora).expectativaCliente).toBeNull();
 });
